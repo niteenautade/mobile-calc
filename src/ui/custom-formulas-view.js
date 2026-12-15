@@ -19,11 +19,13 @@ import {
 } from '../formulas/custom-store.js';
 import { escapeHtml, renderSubViewHeader } from './dom-helpers.js';
 
-export function createCustomFormulasView(container, { onBackToGrid, showToast }) {
+export function createCustomFormulasView(container, { onBackToGrid, showToast, initialFormulaId = null }) {
+  const ac = new AbortController();
   const state = {
     formulas: loadFormulas(),
     screen: 'list', // 'list' | 'run' | 'edit' | 'import'
     activeId: null,
+    openedDirect: false,
     inputValues: {},
     unitPairDir: 'AtoB',
     unitPairInput: '1',
@@ -130,20 +132,22 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast })
     if (evalOut.error) {
       return `<div class="status-banner error">${escapeHtml(evalOut.error)}</div>`;
     }
-    return evalOut.results
+    const useGrid = evalOut.results.length >= 4;
+    const cards = evalOut.results
       .map(
         (res) => `
-        <div class="result-hero">
+        <div class="result-hero" ${useGrid ? 'style="padding:12px;"' : ''}>
           <div class="result-hero-label">
             ${escapeHtml(res.label)} ${res.unit ? `(${escapeHtml(res.unit)})` : ''} · <code class="input-mono">${escapeHtml(res.expr)}</code>
           </div>
-          <div class="result-hero-value" style="${!res.ok ? 'color:var(--danger);font-size:14px;' : ''}">
+          <div class="result-hero-value" style="${!res.ok ? 'color:var(--danger);font-size:14px;' : useGrid ? 'font-size:21px;' : ''}">
             ${res.ok ? `${escapeHtml(res.formatted)}${res.unit ? ` ${escapeHtml(res.unit)}` : ''}` : escapeHtml(res.error)}
           </div>
         </div>
       `
       )
       .join('');
+    return useGrid ? `<div class="stat-grid">${cards}</div>` : cards;
   }
 
   function renderRun() {
@@ -230,7 +234,7 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast })
     return `
       ${renderSubViewHeader({
         title: f.name,
-        backAction: 'back-list',
+        backAction: state.openedDirect ? 'back-grid' : 'back-list',
         rightHtml: `<button class="btn btn-sm btn-secondary" data-edit-id="${escapeHtml(f.id)}">Edit</button>`,
       })}
       <div class="subview-body">
@@ -422,7 +426,9 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast })
     render();
   }
 
-  container.addEventListener('click', (e) => {
+  container.addEventListener(
+    'click',
+    (e) => {
     const target = e.target.closest('[data-action], [data-cmd], [data-open-id], [data-edit-id], [data-dup-id], [data-del-id], [data-pair-dir], [data-ckey], [data-draft-mode], [data-rm-input], [data-rm-output]');
     if (!target) return;
 
@@ -573,9 +579,11 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast })
       default:
         break;
     }
-  });
+  }, { signal: ac.signal });
 
-  container.addEventListener('input', (e) => {
+  container.addEventListener(
+    'input',
+    (e) => {
     const el = e.target;
     if (el.dataset.varInput) {
       state.inputValues[el.dataset.varInput] = el.value;
@@ -618,19 +626,23 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast })
       }
       updateDraftValidationBanner();
     }
-  });
+  }, { signal: ac.signal });
 
-  container.addEventListener('change', (e) => {
-    if (e.target && e.target.id === 'importJsonFile' && e.target.files?.[0]) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        state.importText = String(reader.result || '');
-        const area = container.querySelector('#importJsonText');
-        if (area) area.value = state.importText;
-      };
-      reader.readAsText(e.target.files[0]);
-    }
-  });
+  container.addEventListener(
+    'change',
+    (e) => {
+      if (e.target && e.target.id === 'importJsonFile' && e.target.files?.[0]) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.importText = String(reader.result || '');
+          const area = container.querySelector('#importJsonText');
+          if (area) area.value = state.importText;
+        };
+        reader.readAsText(e.target.files[0]);
+      }
+    },
+    { signal: ac.signal }
+  );
 
   function updateDraftValidationBanner() {
     const v = validateFormulaDefinition(state.draft);
@@ -648,6 +660,11 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast })
     }
   }
 
-  render();
-  return { render };
+  if (initialFormulaId && state.formulas.some((f) => f.id === initialFormulaId)) {
+    state.openedDirect = true;
+    openRun(initialFormulaId);
+  } else {
+    render();
+  }
+  return { render, destroy: () => ac.abort() };
 }

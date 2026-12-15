@@ -8,7 +8,6 @@ import {
   calculateDateDiff,
   calculateDiscount,
   calculatePercentage,
-  calculateStockTargets,
 } from '../src/converters/life-calculators.js';
 import {
   calculateGST,
@@ -106,13 +105,24 @@ assertThrows(() => evaluateExpression('(() => 1)()'), null, 'reject JS arrow fun
 assertThrows(() => evaluateExpression('globalThis'), 'Unknown variable', 'reject global object access');
 
 // 2. Programmable Formula Engine & Store Tests
-const ohms = DEFAULT_FORMULAS[0];
+const ohms = DEFAULT_FORMULAS.find((f) => f.id === 'preset_ohms_law');
 const ohmsOut = evaluateMultiFormula(ohms, { I: 3, R: 10 });
 assertEqual(ohmsOut.ok, true, "Ohm's Law evaluates");
 assertEqual(ohmsOut.results[0].value, 30, "Ohm's Law V = 30");
 assertEqual(ohmsOut.results[1].value, 90, "Ohm's Law chained P = 90");
 
-const fuel = DEFAULT_FORMULAS[2];
+const stockPreset = DEFAULT_FORMULAS.find((f) => f.id === 'preset_stock_target');
+const stockOut = evaluateMultiFormula(stockPreset, { x: 100 });
+assertEqual(stockOut.ok, true, 'Stock Target preset evaluates');
+assertEqual(stockOut.results.length, 6, 'Stock Target preset has 6 formulas');
+assertEqual(stockOut.results[0].value, 103.14, 'Stock Target x*1.0314');
+assertEqual(stockOut.results[1].value, 103.5, 'Stock Target x*1.035');
+assertEqual(stockOut.results[2].value, 104, 'Stock Target x*1.04');
+assertEqual(stockOut.results[3].value, 104.71, 'Stock Target x*1.0471');
+assertEqual(stockOut.results[4].value, 105, 'Stock Target x*1.05');
+assertEqual(stockOut.results[5].value, 106.28, 'Stock Target x*1.0628');
+
+const fuel = DEFAULT_FORMULAS.find((f) => f.id === 'preset_fuel_efficiency');
 const mpg = evaluateUnitPair(fuel, 'AtoB', 10);
 assertApprox(mpg.value, 23.521458, 1e-6, '2-way unit pair A->B');
 const kmL = evaluateUnitPair(fuel, 'BtoA', mpg.value);
@@ -187,15 +197,20 @@ assertEqual(calculateDiscount({ price: 1000, discountPct: 20, taxPct: 10 }).fina
 assertEqual(calculatePercentage('percentOf', 15, 200).value, 30, '15% of 200');
 assertEqual(calculatePercentage('whatPercent', 50, 200).value, 25, '50 is 25% of 200');
 assertEqual(calculatePercentage('percentChange', 100, 125).value, 25, '100 -> 125 is +25%');
-const stockTargets = calculateStockTargets(100);
-assertEqual(stockTargets.length, 6, 'stock targets count is 6');
-assertEqual(stockTargets[0].targetPrice, 103.14, 'stock target x*1.0314');
-assertEqual(stockTargets[1].targetPrice, 103.5, 'stock target x*1.035');
-assertEqual(stockTargets[2].targetPrice, 104, 'stock target x*1.04');
-assertEqual(stockTargets[3].targetPrice, 104.71, 'stock target x*1.0471');
-assertEqual(stockTargets[4].targetPrice, 105, 'stock target x*1.05');
-assertEqual(stockTargets[5].targetPrice, 106.28, 'stock target x*1.0628');
-assertThrows(() => calculateStockTargets(0), 'positive stock price', 'reject zero stock price');
+
+// Verify one-time preset seeding migration for existing saved user formulas
+const legacyStoreMap = new Map([
+  ['miui_calc_custom_formulas_v1', JSON.stringify([ohms])],
+]);
+const legacyStorage = {
+  getItem: (k) => (legacyStoreMap.has(k) ? legacyStoreMap.get(k) : null),
+  setItem: (k, v) => legacyStoreMap.set(k, v),
+};
+const migrated = loadFormulas(legacyStorage);
+assertEqual(migrated.some((f) => f.id === 'preset_stock_target'), true, 'migrates Stock Target preset into existing storage');
+const afterDelete = deleteFormula(migrated, 'preset_stock_target');
+legacyStorage.setItem('miui_calc_custom_formulas_v1', JSON.stringify(afterDelete));
+assertEqual(loadFormulas(legacyStorage).some((f) => f.id === 'preset_stock_target'), false, 'does not resurrect deleted preset');
 
 const loan = calculateLoan({ principal: 100000, annualRate: 12, months: 12 });
 assertApprox(loan.emi, 8884.878868, 1e-3, 'loan EMI');

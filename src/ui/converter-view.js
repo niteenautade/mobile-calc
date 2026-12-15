@@ -8,7 +8,7 @@
  */
 
 import { CURRENCIES, convertCurrency, loadCurrencyState, refreshLiveRates, saveCurrencyState } from '../converters/currency.js';
-import { calculateAge, calculateBMI, calculateDateDiff, calculateDiscount, calculatePercentage, calculateStockTargets } from '../converters/life-calculators.js';
+import { calculateAge, calculateBMI, calculateDateDiff, calculateDiscount, calculatePercentage } from '../converters/life-calculators.js';
 import { NUMERAL_BASES, UNIT_CATEGORIES, convertNumeralBase, convertUnitValue, formatConvertedValue } from '../converters/unit-definitions.js';
 import { formatNumber } from '../engine/math-engine.js';
 import { createCustomFormulasView } from './custom-formulas-view.js';
@@ -90,7 +90,6 @@ export function createConverterView(container, { showToast }) {
     dateDiff: { start: '2026-01-01', end: todayISO() },
     discount: { price: '1000', discountPct: '20', taxPct: '0' },
     percentage: { mode: 'percentOf', a: '15', b: '200' },
-    stockTarget: { price: '100' },
   };
 
   let customFormulasController = null;
@@ -552,59 +551,23 @@ export function createConverterView(container, { showToast }) {
           </div>
         </div>
       `;
-      return;
-    }
-
-    if (toolId === 'stockTarget') {
-      let resHTML = '';
-      try {
-        resHTML = buildStockTargetHTML();
-      } catch (err) {
-        resHTML = `<div class="status-banner error">${escapeHtml(err.message)}</div>`;
-      }
-      container.innerHTML = `
-        <div class="subview">
-          ${renderSubViewHeader({ title: 'Stock Target Price', backAction: 'back-grid' })}
-          <div class="subview-body">
-            <div class="card">
-              <div class="field-row">
-                <label class="field-label">Current Stock Price (x)</label>
-                <input class="input" type="number" step="any" data-life="stockTarget.price" value="${escapeHtml(state.stockTarget.price)}" />
-              </div>
-            </div>
-            <div id="lifeResultBox">${resHTML}</div>
-          </div>
-        </div>
-      `;
     }
   }
 
-  function buildStockTargetHTML() {
-    const targets = calculateStockTargets(state.stockTarget.price);
-    return `
-      <div class="stat-grid">
-        ${targets
-          .map(
-            (t) => `
-            <div class="result-hero" style="padding:12px;">
-              <div class="result-hero-label">×${t.multiplier} (+${t.pctGain}%)</div>
-              <div class="result-hero-value" style="font-size:21px;">${formatNumber(t.targetPrice, 10)}</div>
-              <div class="stat-label">+${formatNumber(t.gainPerShare, 8)} / share</div>
-            </div>
-          `
-          )
-          .join('')}
-      </div>
-    `;
+  function isCustomControlled() {
+    return state.activeTool === 'custom' || state.activeTool === 'stockTarget';
   }
 
   function render() {
     if (!state.activeTool) {
-      customFormulasController = null;
+      if (customFormulasController) {
+        customFormulasController.destroy();
+        customFormulasController = null;
+      }
       renderGrid();
       return;
     }
-    if (state.activeTool === 'custom') {
+    if (isCustomControlled()) {
       if (!customFormulasController) {
         customFormulasController = createCustomFormulasView(container, {
           onBackToGrid: () => {
@@ -612,6 +575,7 @@ export function createConverterView(container, { showToast }) {
             render();
           },
           showToast,
+          initialFormulaId: state.activeTool === 'stockTarget' ? 'preset_stock_target' : null,
         });
       }
       return;
@@ -641,7 +605,7 @@ export function createConverterView(container, { showToast }) {
   }
 
   container.addEventListener('click', async (e) => {
-    if (state.activeTool === 'custom') return; // Handled by customFormulasController
+    if (isCustomControlled()) return; // Handled by customFormulasController
 
     const target = e.target.closest('[data-open-tool], [data-action], [data-unit-row], [data-ukey], [data-num-row], [data-nkey], [data-curr-row], [data-rkey], [data-cmd], [data-bmi-sys], [data-pct-mode]');
     if (!target) return;
@@ -792,7 +756,7 @@ export function createConverterView(container, { showToast }) {
   });
 
   container.addEventListener('change', (e) => {
-    if (state.activeTool === 'custom') return;
+    if (isCustomControlled()) return;
     const el = e.target;
     if (el.dataset.unitSelect !== undefined) {
       const idx = Number(el.dataset.unitSelect);
@@ -812,7 +776,7 @@ export function createConverterView(container, { showToast }) {
   });
 
   container.addEventListener('input', (e) => {
-    if (state.activeTool === 'custom') return;
+    if (isCustomControlled()) return;
     const el = e.target;
     if (el.dataset.life) {
       const [group, field] = el.dataset.life.split('.');
@@ -878,8 +842,6 @@ export function createConverterView(container, { showToast }) {
         box.innerHTML = `
           <div class="result-hero"><div class="result-hero-label">${escapeHtml(r.label)}</div><div class="result-hero-value">${formatNumber(r.value)}${r.suffix || ''}</div></div>
         `;
-      } else if (toolId === 'stockTarget') {
-        box.innerHTML = buildStockTargetHTML();
       }
     } catch (err) {
       box.innerHTML = `<div class="status-banner error">${escapeHtml(err.message)}</div>`;

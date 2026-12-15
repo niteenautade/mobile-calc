@@ -5,8 +5,26 @@
 import { validateFormulaDefinition } from '../engine/formula-engine.js';
 
 const STORAGE_KEY = 'miui_calc_custom_formulas_v1';
+const SEEDED_KEY = 'miui_calc_seeded_presets_v1';
 
 export const DEFAULT_FORMULAS = [
+  {
+    id: 'preset_stock_target',
+    mode: 'multi',
+    name: 'Stock Target Price',
+    category: 'Stocks',
+    inputs: [
+      { key: 'x', label: 'Current Stock Price', unit: '', defaultValue: 100 },
+    ],
+    outputs: [
+      { key: 't1', label: 'Target 1 (+3.14%)', unit: '', expr: 'x * 1.0314' },
+      { key: 't2', label: 'Target 2 (+3.5%)', unit: '', expr: 'x * 1.035' },
+      { key: 't3', label: 'Target 3 (+4%)', unit: '', expr: 'x * 1.04' },
+      { key: 't4', label: 'Target 4 (+4.71%)', unit: '', expr: 'x * 1.0471' },
+      { key: 't5', label: 'Target 5 (+5%)', unit: '', expr: 'x * 1.05' },
+      { key: 't6', label: 'Target 6 (+6.28%)', unit: '', expr: 'x * 1.0628' },
+    ],
+  },
   {
     id: 'preset_ohms_law',
     mode: 'multi',
@@ -79,10 +97,32 @@ export function loadFormulas(storage) {
     if (!raw) {
       const defaults = cloneDefaults();
       store.setItem(STORAGE_KEY, JSON.stringify(defaults));
+      store.setItem(SEEDED_KEY, JSON.stringify(DEFAULT_FORMULAS.map((f) => f.id)));
       return defaults;
     }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return cloneDefaults();
+
+    // Seed newly introduced inbuilt presets once without resurrecting user-deleted presets
+    let seededIds = [];
+    try {
+      const seededRaw = store.getItem(SEEDED_KEY);
+      seededIds = seededRaw ? JSON.parse(seededRaw) : [];
+    } catch {
+      seededIds = [];
+    }
+    const seededSet = new Set(Array.isArray(seededIds) ? seededIds : []);
+    const existingIds = new Set(parsed.map((f) => f.id));
+    const newlyAdded = DEFAULT_FORMULAS.filter((f) => !seededSet.has(f.id) && !existingIds.has(f.id));
+    if (newlyAdded.length > 0) {
+      const merged = [...JSON.parse(JSON.stringify(newlyAdded)), ...parsed];
+      store.setItem(STORAGE_KEY, JSON.stringify(merged));
+      store.setItem(SEEDED_KEY, JSON.stringify(DEFAULT_FORMULAS.map((f) => f.id)));
+      return merged;
+    }
+    if (seededSet.size !== DEFAULT_FORMULAS.length) {
+      store.setItem(SEEDED_KEY, JSON.stringify(DEFAULT_FORMULAS.map((f) => f.id)));
+    }
     return parsed;
   } catch {
     return cloneDefaults();
