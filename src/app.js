@@ -115,12 +115,10 @@ function initApp() {
   createConverterView(document.getElementById('panel-converter'), { showToast });
   createFinanceView(document.getElementById('panel-finance'));
 
-  // Tab switching
-  document.querySelector('.tab-nav').addEventListener('click', (e) => {
-    const btn = e.target.closest('.tab-btn');
-    if (!btn) return;
-    const nextTab = btn.dataset.tab;
-    if (nextTab === currentTab) return;
+  const TABS = ['calculator', 'converter', 'finance'];
+
+  function switchTab(nextTab) {
+    if (!nextTab || nextTab === currentTab || !TABS.includes(nextTab)) return;
     currentTab = nextTab;
 
     document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -132,7 +130,62 @@ function initApp() {
       p.classList.toggle('active', p.id === `panel-${currentTab}`);
     });
     historyBtn.style.visibility = currentTab === 'calculator' ? 'visible' : 'hidden';
+  }
+
+  // Tab switching via top nav
+  document.querySelector('.tab-nav').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (btn) switchTab(btn.dataset.tab);
   });
+
+  // Swipe left/right across content to switch tabs
+  const mainContent = document.querySelector('.main-content');
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchStartTime = 0;
+  let swipeTracking = false;
+
+  mainContent.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1 || historyDrawer.classList.contains('open')) {
+        swipeTracking = false;
+        return;
+      }
+      if (e.target.closest('input, textarea, select')) {
+        swipeTracking = false;
+        return;
+      }
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      touchStartTime = Date.now();
+      swipeTracking = true;
+    },
+    { passive: true }
+  );
+
+  mainContent.addEventListener(
+    'touchend',
+    (e) => {
+      if (!swipeTracking || e.changedTouches.length !== 1) return;
+      swipeTracking = false;
+
+      const touch = e.changedTouches[0];
+      const dx = touch.clientX - touchStartX;
+      const dy = touch.clientY - touchStartY;
+      const dt = Date.now() - touchStartTime;
+
+      if (dt < 600 && Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        const idx = TABS.indexOf(currentTab);
+        if (dx < 0 && idx < TABS.length - 1) {
+          switchTab(TABS[idx + 1]);
+        } else if (dx > 0 && idx > 0) {
+          switchTab(TABS[idx - 1]);
+        }
+      }
+    },
+    { passive: true }
+  );
 
   themeBtn.addEventListener('click', () => {
     const next = THEMES[(THEMES.indexOf(currentTheme) + 1) % THEMES.length];

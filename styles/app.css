@@ -176,6 +176,7 @@ button {
   position: relative;
   display: flex;
   flex-direction: column;
+  touch-action: pan-y;
 }
 
 .tab-panel {

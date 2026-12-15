@@ -85,6 +85,91 @@ export function calculateInvestment({ mode, amount, annualReturn, years }) {
   };
 }
 
+export function calculateSIP({ monthlyAmount, annualReturn, years, stepUpPct = 0 }) {
+  const stepUp = Number(stepUpPct);
+  if (!Number.isFinite(stepUp) || stepUp < 0) {
+    throw new Error('Annual step-up % must be non-negative');
+  }
+  if (stepUp === 0) {
+    return calculateInvestment({ mode: 'sip', amount: monthlyAmount, annualReturn, years });
+  }
+
+  const baseMonthly = Number(monthlyAmount);
+  const rAnnual = Number(annualReturn);
+  const yrs = Number(years);
+  if (!Number.isFinite(baseMonthly) || baseMonthly <= 0 || !Number.isFinite(rAnnual) || rAnnual < 0 || !Number.isFinite(yrs) || yrs <= 0) {
+    throw new Error('Enter positive monthly SIP, duration, and non-negative return %');
+  }
+
+  const months = Math.round(yrs * 12);
+  const rMonthly = rAnnual / 12 / 100;
+  let invested = 0;
+  let futureValue = 0;
+
+  for (let m = 0; m < months; m++) {
+    const yearIndex = Math.floor(m / 12);
+    const contribution = baseMonthly * Math.pow(1 + stepUp / 100, yearIndex);
+    invested += contribution;
+    futureValue = (futureValue + contribution) * (1 + rMonthly);
+  }
+
+  const estReturns = futureValue - invested;
+  return {
+    invested: cleanFloat(invested),
+    estReturns: cleanFloat(estReturns),
+    futureValue: cleanFloat(futureValue),
+    returnsSharePct: futureValue > 0 ? cleanFloat((estReturns / futureValue) * 100) : 0,
+  };
+}
+
+export function calculateSWP({ principal, monthlyWithdrawal, annualReturn, years }) {
+  const P = Number(principal);
+  const W = Number(monthlyWithdrawal);
+  const rAnnual = Number(annualReturn);
+  const yrs = Number(years);
+
+  if (
+    !Number.isFinite(P) ||
+    P <= 0 ||
+    !Number.isFinite(W) ||
+    W <= 0 ||
+    !Number.isFinite(rAnnual) ||
+    rAnnual < 0 ||
+    !Number.isFinite(yrs) ||
+    yrs <= 0
+  ) {
+    throw new Error('Enter positive investment, withdrawal, duration, and non-negative return %');
+  }
+
+  const months = Math.round(yrs * 12);
+  const rMonthly = rAnnual / 12 / 100;
+  let balance = P;
+  let totalWithdrawn = 0;
+  let depletedAfterMonths = null;
+
+  for (let m = 1; m <= months; m++) {
+    balance = balance * (1 + rMonthly);
+    if (balance <= W) {
+      totalWithdrawn += balance;
+      balance = 0;
+      depletedAfterMonths = m;
+      break;
+    }
+    balance -= W;
+    totalWithdrawn += W;
+  }
+
+  const totalGain = totalWithdrawn + balance - P;
+  return {
+    principal: cleanFloat(P),
+    totalWithdrawn: cleanFloat(totalWithdrawn),
+    finalValue: cleanFloat(balance),
+    totalGain: cleanFloat(totalGain),
+    depletedAfterMonths,
+    months,
+  };
+}
+
 export function calculateGST({ amount, ratePct, inclusive = false }) {
   const amt = Number(amount);
   const rate = Number(ratePct);

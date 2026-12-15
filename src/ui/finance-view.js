@@ -8,12 +8,16 @@ import {
   calculateInvestment,
   calculateLoan,
   calculateMortgage,
+  calculateSIP,
   calculateSplitBill,
+  calculateSWP,
 } from '../converters/finance-calculators.js';
 import { formatNumber } from '../engine/math-engine.js';
 import { escapeHtml, renderSubViewHeader } from './dom-helpers.js';
 
 const FINANCE_TILES = [
+  { id: 'sip', name: 'SIP', icon: 'sip' },
+  { id: 'swp', name: 'SWP', icon: 'swp' },
   { id: 'loan', name: 'Loan / EMI', icon: 'loan' },
   { id: 'mortgage', name: 'Mortgage', icon: 'home' },
   { id: 'investment', name: 'Investment', icon: 'invest' },
@@ -22,6 +26,8 @@ const FINANCE_TILES = [
 ];
 
 const FIN_ICONS = {
+  sip: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>',
+  swp: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 17 14 10 10 14 3 7"/><polyline points="15 17 21 17 21 11"/></svg>',
   loan: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
   home: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>',
   invest: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg>',
@@ -34,6 +40,8 @@ export function createFinanceView(container) {
     activeTool: null,
     loan: { principal: '500000', annualRate: '8.5', months: '60' },
     mortgage: { homePrice: '400000', downPayment: '80000', annualRate: '6.5', years: '30' },
+    sip: { monthlyAmount: '5000', annualReturn: '12', years: '10', stepUpPct: '0' },
+    swp: { principal: '1000000', monthlyWithdrawal: '8000', annualReturn: '8', years: '10' },
     investment: { mode: 'sip', amount: '5000', annualReturn: '12', years: '10' },
     gst: { amount: '1000', ratePct: '18', inclusive: false },
     split: { billAmount: '120', tipPct: '15', people: '4' },
@@ -76,6 +84,44 @@ export function createFinanceView(container) {
             <div class="stat-box"><span class="stat-label">Loan Principal</span><span class="stat-value">${formatNumber(r.loanAmount)}</span></div>
             <div class="stat-box"><span class="stat-label">Total Interest</span><span class="stat-value" style="color:var(--info);">${formatNumber(r.totalInterest)}</span></div>
             <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Total Cost (P + I)</span><span class="stat-value">${formatNumber(r.totalPayment)}</span></div>
+          </div>
+        `;
+      }
+      if (toolId === 'sip') {
+        const r = calculateSIP(state.sip);
+        const invPct = Math.max(0, 100 - r.returnsSharePct);
+        return `
+          <div class="result-hero">
+            <div class="result-hero-label">Total SIP Value</div>
+            <div class="result-hero-value">${formatNumber(r.futureValue)}</div>
+          </div>
+          <div class="split-bar">
+            <div class="split-bar-fill" style="width:${invPct}%;"></div>
+            <div class="split-bar-secondary" style="width:${r.returnsSharePct}%;"></div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box"><span class="stat-label">Invested Amount</span><span class="stat-value">${formatNumber(r.invested)}</span></div>
+            <div class="stat-box"><span class="stat-label">Est. Returns</span><span class="stat-value" style="color:var(--success);">${formatNumber(r.estReturns)}</span></div>
+          </div>
+        `;
+      }
+      if (toolId === 'swp') {
+        const r = calculateSWP(state.swp);
+        const depletedText = r.depletedAfterMonths
+          ? `Corpus exhausted in ${Math.floor(r.depletedAfterMonths / 12)}y ${r.depletedAfterMonths % 12}m`
+          : `Corpus sustains all ${state.swp.years} years`;
+        return `
+          <div class="result-hero">
+            <div class="result-hero-label">Final Remaining Value</div>
+            <div class="result-hero-value">${formatNumber(r.finalValue)}</div>
+          </div>
+          <div class="status-banner ${r.depletedAfterMonths ? 'error' : 'success'}">
+            <span>${escapeHtml(depletedText)}</span>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box"><span class="stat-label">Total Investment</span><span class="stat-value">${formatNumber(r.principal)}</span></div>
+            <div class="stat-box"><span class="stat-label">Total Withdrawn</span><span class="stat-value">${formatNumber(r.totalWithdrawn)}</span></div>
+            <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Net Return Earned</span><span class="stat-value" style="color:var(--success);">${formatNumber(r.totalGain)}</span></div>
           </div>
         `;
       }
@@ -173,6 +219,52 @@ export function createFinanceView(container) {
             <div class="field-row">
               <label class="field-label">Term (Years)</label>
               <input class="input" type="number" step="1" data-fin="mortgage.years" value="${escapeHtml(state.mortgage.years)}" />
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (toolId === 'sip') {
+      formHTML = `
+        <div class="card">
+          <div class="field-row">
+            <label class="field-label">Monthly SIP Amount</label>
+            <input class="input" type="number" step="any" data-fin="sip.monthlyAmount" value="${escapeHtml(state.sip.monthlyAmount)}" />
+          </div>
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Expected Return (% / yr)</label>
+              <input class="input" type="number" step="any" data-fin="sip.annualReturn" value="${escapeHtml(state.sip.annualReturn)}" />
+            </div>
+            <div class="field-row">
+              <label class="field-label">Duration (Years)</label>
+              <input class="input" type="number" step="any" data-fin="sip.years" value="${escapeHtml(state.sip.years)}" />
+            </div>
+          </div>
+          <div class="field-row">
+            <label class="field-label">Annual Step-Up (% optional)</label>
+            <input class="input" type="number" step="any" data-fin="sip.stepUpPct" value="${escapeHtml(state.sip.stepUpPct)}" />
+          </div>
+        </div>
+      `;
+    } else if (toolId === 'swp') {
+      formHTML = `
+        <div class="card">
+          <div class="field-row">
+            <label class="field-label">Total Investment</label>
+            <input class="input" type="number" step="any" data-fin="swp.principal" value="${escapeHtml(state.swp.principal)}" />
+          </div>
+          <div class="field-row">
+            <label class="field-label">Monthly Withdrawal</label>
+            <input class="input" type="number" step="any" data-fin="swp.monthlyWithdrawal" value="${escapeHtml(state.swp.monthlyWithdrawal)}" />
+          </div>
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Expected Return (% / yr)</label>
+              <input class="input" type="number" step="any" data-fin="swp.annualReturn" value="${escapeHtml(state.swp.annualReturn)}" />
+            </div>
+            <div class="field-row">
+              <label class="field-label">Time Period (Years)</label>
+              <input class="input" type="number" step="any" data-fin="swp.years" value="${escapeHtml(state.swp.years)}" />
             </div>
           </div>
         </div>

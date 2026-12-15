@@ -14,7 +14,9 @@ import {
   calculateInvestment,
   calculateLoan,
   calculateMortgage,
+  calculateSIP,
   calculateSplitBill,
+  calculateSWP,
 } from '../src/converters/finance-calculators.js';
 import {
   DEFAULT_FORMULAS,
@@ -192,6 +194,17 @@ assertEqual(mort.loanAmount, 400000, 'mortgage loan principal');
 const sip = calculateInvestment({ mode: 'sip', amount: 1000, annualReturn: 12, years: 1 });
 assertApprox(sip.invested, 12000, 1e-6, 'SIP invested');
 assertApprox(sip.futureValue, 12809.328, 1e-2, 'SIP future value');
+const sipStepUp = calculateSIP({ monthlyAmount: 1000, annualReturn: 12, years: 2, stepUpPct: 10 });
+assertEqual(sipStepUp.invested, 25200, 'Step-up SIP 2yr invested');
+assertEqual(sipStepUp.futureValue > 25200, true, 'Step-up SIP earns positive returns');
+const swpSustained = calculateSWP({ principal: 1000000, monthlyWithdrawal: 5000, annualReturn: 12, years: 5 });
+assertEqual(swpSustained.depletedAfterMonths, null, 'SWP corpus sustains 5 years');
+assertApprox(swpSustained.totalWithdrawn, 300000, 1e-6, 'SWP total withdrawn');
+assertEqual(swpSustained.finalValue > 1000000, true, 'SWP corpus grows when return > withdrawal');
+const swpDepleted = calculateSWP({ principal: 10000, monthlyWithdrawal: 3000, annualReturn: 0, years: 2 });
+assertEqual(swpDepleted.finalValue, 0, 'SWP depleted final value is 0');
+assertEqual(swpDepleted.depletedAfterMonths, 4, 'SWP depletes in month 4');
+assertEqual(swpDepleted.totalWithdrawn, 10000, 'SWP depleted total withdrawn equals principal');
 const gstInc = calculateGST({ amount: 1180, ratePct: 18, inclusive: true });
 assertApprox(gstInc.netAmount, 1000, 1e-6, 'GST inclusive extraction');
 const split = calculateSplitBill({ billAmount: 100, tipPct: 20, people: 4 });
