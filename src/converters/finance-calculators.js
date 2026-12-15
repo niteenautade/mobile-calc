@@ -143,11 +143,20 @@ export function calculateSIP({
   };
 }
 
-export function calculateSWP({ principal, monthlyWithdrawal, annualReturn, years, compounding = 'cagr' }) {
+export function calculateSWP({
+  principal,
+  monthlyWithdrawal,
+  annualReturn,
+  years,
+  compounding = 'cagr',
+  withdrawalChangeValue = 0,
+  withdrawalChangeType = 'percent',
+}) {
   const P = Number(principal);
   const W = Number(monthlyWithdrawal);
   const rAnnual = Number(annualReturn);
   const yrs = Number(years);
+  const changeVal = Number(withdrawalChangeValue);
 
   if (
     !Number.isFinite(P) ||
@@ -158,9 +167,14 @@ export function calculateSWP({ principal, monthlyWithdrawal, annualReturn, years
     rAnnual < 0 ||
     !Number.isFinite(yrs) ||
     yrs <= 0 ||
-    (compounding !== 'cagr' && compounding !== 'nominal')
+    (compounding !== 'cagr' && compounding !== 'nominal') ||
+    !Number.isFinite(changeVal) ||
+    (withdrawalChangeType !== 'percent' && withdrawalChangeType !== 'amount')
   ) {
-    throw new Error('Enter positive investment, withdrawal, duration, and non-negative return %');
+    throw new Error('Enter positive investment, withdrawal, duration, and valid return & annual change');
+  }
+  if (withdrawalChangeType === 'percent' && changeVal < -100) {
+    throw new Error('Percentage decrease cannot exceed 100%');
   }
 
   const months = Math.round(yrs * 12);
@@ -168,17 +182,81 @@ export function calculateSWP({ principal, monthlyWithdrawal, annualReturn, years
   let balance = P;
   let totalWithdrawn = 0;
   let depletedAfterMonths = null;
+  const monthlySchedule = [];
+  const yearlySchedule = [];
+  let curYear = null;
 
   for (let m = 1; m <= months; m++) {
-    balance = balance * (1 + rMonthly);
-    if (balance <= W) {
-      totalWithdrawn += balance;
+    const yearIndex = Math.floor((m - 1) / 12);
+    if ((m - 1) % 12 === 0) {
+      curYear = {
+        period: yearIndex + 1,
+        opening: balance,
+        interest: 0,
+        withdrawn: 0,
+        closing: balance,
+      };
+    }
+
+    const rawW =
+      withdrawalChangeType === 'amount'
+        ? W + changeVal * yearIndex
+        : W * Math.pow(1 + changeVal / 100, yearIndex);
+    const monthlyW = Math.max(0, rawW);
+
+    const opening = balance;
+    const interest = opening * rMonthly;
+    const grown = opening + interest;
+
+    if (monthlyW > 0 && grown <= monthlyW) {
+      const withdrawn = grown;
       balance = 0;
+      totalWithdrawn += withdrawn;
       depletedAfterMonths = m;
+
+      monthlySchedule.push({
+        period: m,
+        opening: cleanFloat(opening),
+        interest: cleanFloat(interest),
+        withdrawn: cleanFloat(withdrawn),
+        closing: 0,
+      });
+
+      curYear.interest += interest;
+      curYear.withdrawn += withdrawn;
+      yearlySchedule.push({
+        period: curYear.period,
+        opening: cleanFloat(curYear.opening),
+        interest: cleanFloat(curYear.interest),
+        withdrawn: cleanFloat(curYear.withdrawn),
+        closing: 0,
+      });
       break;
     }
-    balance -= W;
-    totalWithdrawn += W;
+
+    balance = grown - monthlyW;
+    totalWithdrawn += monthlyW;
+
+    monthlySchedule.push({
+      period: m,
+      opening: cleanFloat(opening),
+      interest: cleanFloat(interest),
+      withdrawn: cleanFloat(monthlyW),
+      closing: cleanFloat(balance),
+    });
+
+    curYear.interest += interest;
+    curYear.withdrawn += monthlyW;
+
+    if (m % 12 === 0 || m === months) {
+      yearlySchedule.push({
+        period: curYear.period,
+        opening: cleanFloat(curYear.opening),
+        interest: cleanFloat(curYear.interest),
+        withdrawn: cleanFloat(curYear.withdrawn),
+        closing: cleanFloat(balance),
+      });
+    }
   }
 
   const totalGain = totalWithdrawn + balance - P;
@@ -189,6 +267,8 @@ export function calculateSWP({ principal, monthlyWithdrawal, annualReturn, years
     totalGain: cleanFloat(totalGain),
     depletedAfterMonths,
     months,
+    monthlySchedule,
+    yearlySchedule,
   };
 }
 

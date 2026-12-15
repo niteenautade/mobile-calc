@@ -241,10 +241,40 @@ const swpDepleted = calculateSWP({ principal: 10000, monthlyWithdrawal: 3000, an
 assertEqual(swpDepleted.finalValue, 0, 'SWP depleted final value is 0');
 assertEqual(swpDepleted.depletedAfterMonths, 4, 'SWP depletes in month 4');
 assertEqual(swpDepleted.totalWithdrawn, 10000, 'SWP depleted total withdrawn equals principal');
+assertEqual(swpDepleted.monthlySchedule.length, 4, 'SWP depleted monthly schedule stops at month 4');
+assertEqual(swpDepleted.yearlySchedule.length, 1, 'SWP depleted yearly schedule has 1 partial year');
+assertEqual(swpDepleted.yearlySchedule[0].closing, 0, 'SWP depleted yearly closing is 0');
 const swpCagrDefault = calculateSWP({ principal: 10000000, monthlyWithdrawal: 50000, annualReturn: 12, years: 50 });
 assertApprox(swpCagrDefault.finalValue, 1372430610.26, 1, 'SWP default 1Cr/50k/12%/50y effective CAGR');
+assertEqual(swpCagrDefault.yearlySchedule.length, 50, 'SWP 50y yearly schedule has 50 rows');
+assertEqual(swpCagrDefault.monthlySchedule.length, 600, 'SWP 50y monthly schedule has 600 rows');
+assertEqual(swpCagrDefault.yearlySchedule[49].closing, swpCagrDefault.finalValue, 'SWP yearly final closing matches finalValue');
 const swpNominal = calculateSWP({ principal: 10000000, monthlyWithdrawal: 50000, annualReturn: 12, years: 50, compounding: 'nominal' });
 assertApprox(swpNominal.finalValue, 1962916985, 1, 'SWP 1Cr/50k/12%/50y nominal r/12');
+const swpIncAmt = calculateSWP({
+  principal: 1000000,
+  monthlyWithdrawal: 5000,
+  annualReturn: 0,
+  years: 2,
+  withdrawalChangeValue: 1000,
+  withdrawalChangeType: 'amount',
+});
+assertEqual(swpIncAmt.totalWithdrawn, 5000 * 12 + 6000 * 12, 'SWP annual fixed amount increase');
+assertEqual(swpIncAmt.finalValue, 1000000 - (60000 + 72000), 'SWP balance after annual fixed amount increase');
+const swpDecPct = calculateSWP({
+  principal: 1000000,
+  monthlyWithdrawal: 10000,
+  annualReturn: 0,
+  years: 2,
+  withdrawalChangeValue: -10,
+  withdrawalChangeType: 'percent',
+});
+assertEqual(swpDecPct.totalWithdrawn, 10000 * 12 + 9000 * 12, 'SWP annual % decrease');
+assertThrows(
+  () => calculateSWP({ principal: 100000, monthlyWithdrawal: 1000, annualReturn: 0, years: 2, withdrawalChangeValue: -150, withdrawalChangeType: 'percent' }),
+  'cannot exceed 100%',
+  'reject SWP percentage decrease > 100%'
+);
 const gstInc = calculateGST({ amount: 1180, ratePct: 18, inclusive: true });
 assertApprox(gstInc.netAmount, 1000, 1e-6, 'GST inclusive extraction');
 const split = calculateSplitBill({ billAmount: 100, tipPct: 20, people: 4 });

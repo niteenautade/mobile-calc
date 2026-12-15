@@ -41,7 +41,16 @@ export function createFinanceView(container) {
     loan: { principal: '500000', annualRate: '8.5', months: '60' },
     mortgage: { homePrice: '400000', downPayment: '80000', annualRate: '6.5', years: '30' },
     sip: { monthlyAmount: '5000', initialLumpSum: '0', annualReturn: '12', years: '10', stepUpValue: '0', stepUpType: 'percent' },
-    swp: { principal: '10000000', monthlyWithdrawal: '50000', annualReturn: '12', years: '50' },
+    swp: {
+      principal: '10000000',
+      monthlyWithdrawal: '50000',
+      annualReturn: '12',
+      years: '50',
+      withdrawalChangeValue: '0',
+      withdrawalChangeType: 'percent',
+    },
+    swpTab: 'summary', // 'summary' | 'report'
+    swpReportFreq: 'yearly', // 'yearly' | 'monthly'
     investment: { mode: 'sip', amount: '5000', annualReturn: '12', years: '10' },
     gst: { amount: '1000', ratePct: '18', inclusive: false },
     split: { billAmount: '120', tipPct: '15', people: '4' },
@@ -265,7 +274,27 @@ export function createFinanceView(container) {
         </div>
       `;
     } else if (toolId === 'swp') {
+      const swpTabsHTML = `
+        <div class="chip-row">
+          <button class="chip ${state.swpTab === 'summary' ? 'active' : ''}" data-swp-tab="summary">Calculator</button>
+          <button class="chip ${state.swpTab === 'report' ? 'active' : ''}" data-swp-tab="report">SWP Report</button>
+        </div>
+      `;
+      if (state.swpTab === 'report') {
+        container.innerHTML = `
+          <div class="subview">
+            ${renderSubViewHeader({ title: meta.name, backAction: 'back-grid' })}
+            <div class="subview-body">
+              ${swpTabsHTML}
+              ${renderSWPReportHTML()}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
       formHTML = `
+        ${swpTabsHTML}
         <div class="card">
           <div class="field-row">
             <label class="field-label">Total Investment</label>
@@ -287,6 +316,20 @@ export function createFinanceView(container) {
               <input class="input" type="number" step="any" data-fin="swp.years" value="${escapeHtml(state.swp.years)}" />
             </div>
           </div>
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Annual Change Type</label>
+              <select class="input" data-fin="swp.withdrawalChangeType">
+                <option value="percent" ${state.swp.withdrawalChangeType === 'percent' ? 'selected' : ''}>Percentage (%)</option>
+                <option value="amount" ${state.swp.withdrawalChangeType === 'amount' ? 'selected' : ''}>Fixed Amount</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label class="field-label" id="swpChangeLabel">Annual +/- (${state.swp.withdrawalChangeType === 'amount' ? 'Amt' : '%'})</label>
+              <input class="input" type="number" step="any" data-fin="swp.withdrawalChangeValue" value="${escapeHtml(state.swp.withdrawalChangeValue)}" />
+            </div>
+          </div>
+          <div class="stat-label" style="color:var(--text-muted);">Optional: positive to increase, negative (e.g. -5 or -2000) to decrease yearly</div>
         </div>
       `;
     } else if (toolId === 'investment') {
@@ -367,6 +410,56 @@ export function createFinanceView(container) {
     `;
   }
 
+  function renderSWPReportHTML() {
+    try {
+      const r = calculateSWP(state.swp);
+      const isMonthly = state.swpReportFreq === 'monthly';
+      const rows = isMonthly ? r.monthlySchedule : r.yearlySchedule;
+      const periodLabel = isMonthly ? 'Mo' : 'Yr';
+      const rowsHTML = rows
+        .map(
+          (row) => `
+          <tr>
+            <td>${row.period}</td>
+            <td>${fmt(row.opening)}</td>
+            <td style="color:var(--success);">${fmt(row.interest)}</td>
+            <td>${fmt(row.withdrawn)}</td>
+            <td style="font-weight:600;">${fmt(row.closing)}</td>
+          </tr>
+        `
+        )
+        .join('');
+
+      return `
+        <div class="chip-row" style="justify-content:space-between;align-items:center;">
+          <div class="chip-row">
+            <button class="chip ${!isMonthly ? 'active' : ''}" data-swp-freq="yearly">Yearly (${r.yearlySchedule.length})</button>
+            <button class="chip ${isMonthly ? 'active' : ''}" data-swp-freq="monthly">Monthly (${r.monthlySchedule.length})</button>
+          </div>
+        </div>
+        <div class="status-banner">
+          <span>Corpus: ${fmt(r.principal)} · Final: ${fmt(r.finalValue)}</span>
+        </div>
+        <div class="report-table-wrap">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>${periodLabel}</th>
+                <th>Opening</th>
+                <th>Interest</th>
+                <th>Withdrawn</th>
+                <th>Closing</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHTML}</tbody>
+          </table>
+        </div>
+      `;
+    } catch (err) {
+      return `<div class="status-banner error">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
   function render() {
     if (!state.activeTool) {
       const tiles = FINANCE_TILES.map(
@@ -389,7 +482,7 @@ export function createFinanceView(container) {
   }
 
   container.addEventListener('click', (e) => {
-    const target = e.target.closest('[data-open-fin], [data-action], [data-inv-mode], [data-gst-inc], [data-gst-rate]');
+    const target = e.target.closest('[data-open-fin], [data-action], [data-inv-mode], [data-gst-inc], [data-gst-rate], [data-swp-tab], [data-swp-freq]');
     if (!target) return;
 
     if (target.dataset.openFin) {
@@ -400,6 +493,12 @@ export function createFinanceView(container) {
       render();
     } else if (target.dataset.invMode) {
       state.investment.mode = target.dataset.invMode;
+      render();
+    } else if (target.dataset.swpTab) {
+      state.swpTab = target.dataset.swpTab;
+      render();
+    } else if (target.dataset.swpFreq) {
+      state.swpReportFreq = target.dataset.swpFreq;
       render();
     } else if (target.dataset.gstInc !== undefined) {
       state.gst.inclusive = target.dataset.gstInc === 'true';
@@ -418,10 +517,15 @@ export function createFinanceView(container) {
       const lbl = container.querySelector('#sipStepUpLabel');
       if (lbl) lbl.textContent = `Annual Step-Up (${el.value === 'amount' ? 'Amt' : '%'})`;
     } else if (group === 'swp') {
-      const wordsMap = { principal: '#swpPrincipalWords', monthlyWithdrawal: '#swpWithdrawalWords' };
-      const wordsSelector = wordsMap[field];
-      const wordsEl = wordsSelector ? container.querySelector(wordsSelector) : null;
-      if (wordsEl) wordsEl.textContent = numberToIndianWords(el.value);
+      if (field === 'withdrawalChangeType') {
+        const lbl = container.querySelector('#swpChangeLabel');
+        if (lbl) lbl.textContent = `Annual +/- (${el.value === 'amount' ? 'Amt' : '%'})`;
+      } else {
+        const wordsMap = { principal: '#swpPrincipalWords', monthlyWithdrawal: '#swpWithdrawalWords' };
+        const wordsSelector = wordsMap[field];
+        const wordsEl = wordsSelector ? container.querySelector(wordsSelector) : null;
+        if (wordsEl) wordsEl.textContent = numberToIndianWords(el.value);
+      }
     }
     const box = container.querySelector('#finResultBox');
     if (box) box.innerHTML = renderResultHTML(state.activeTool);

@@ -1012,6 +1012,58 @@ button {
   opacity: 0.94;
 }
 
+/* SWP Report Table */
+.report-table-wrap {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  overflow: auto;
+  max-height: 58vh;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.report-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-align: right;
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--border-strong);
+  z-index: 1;
+}
+
+.report-table th:first-child,
+.report-table td:first-child {
+  text-align: center;
+  position: sticky;
+  left: 0;
+  background: var(--bg-elevated);
+}
+
+.report-table td {
+  text-align: right;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.report-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.report-table tbody tr:nth-child(even) td:not(:first-child) {
+  background: rgba(128, 128, 128, 0.04);
+}
+
 .empty-state {
   text-align: center;
   padding: 32px 16px;
