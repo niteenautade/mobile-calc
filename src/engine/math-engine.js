@@ -485,6 +485,88 @@ export function formatMaxDecimals(num, maxDecimals = 2, grouping = 'indian') {
   return addCommas(rounded.toString(), grouping);
 }
 
+const ONES = [
+  '',
+  'One',
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+  'Ten',
+  'Eleven',
+  'Twelve',
+  'Thirteen',
+  'Fourteen',
+  'Fifteen',
+  'Sixteen',
+  'Seventeen',
+  'Eighteen',
+  'Nineteen',
+];
+const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+function twoDigitsToWords(n) {
+  if (n < 20) return ONES[n];
+  const t = Math.floor(n / 10);
+  const o = n % 10;
+  return o ? `${TENS[t]} ${ONES[o]}` : TENS[t];
+}
+
+function intToIndianWords(n) {
+  if (n === 0) return 'Zero';
+  const parts = [];
+  const crore = Math.floor(n / 10000000);
+  if (crore > 0) {
+    parts.push(`${intToIndianWords(crore)} Crore`);
+    n %= 10000000;
+  }
+  const lakh = Math.floor(n / 100000);
+  if (lakh > 0) {
+    parts.push(`${twoDigitsToWords(lakh)} Lakh`);
+    n %= 100000;
+  }
+  const thousand = Math.floor(n / 1000);
+  if (thousand > 0) {
+    parts.push(`${twoDigitsToWords(thousand)} Thousand`);
+    n %= 1000;
+  }
+  const hundred = Math.floor(n / 100);
+  if (hundred > 0) {
+    parts.push(`${ONES[hundred]} Hundred`);
+    n %= 100;
+  }
+  if (n > 0) {
+    parts.push(twoDigitsToWords(n));
+  }
+  return parts.join(' ');
+}
+
+export function numberToIndianWords(rawValue) {
+  const str = String(rawValue ?? '').trim().replace(/,/g, '');
+  if (!str) return '';
+  const num = Number(str);
+  if (!Number.isFinite(num) || num < 0 || num >= 1e14) return '';
+
+  const [intStr, decStr] = str.split('.');
+  const intVal = Math.floor(Number(intStr || '0'));
+  if (!Number.isFinite(intVal)) return '';
+  const intWords = intToIndianWords(intVal);
+
+  if (decStr && /[1-9]/.test(decStr)) {
+    const decWords = decStr
+      .slice(0, 2)
+      .split('')
+      .map((d) => (d === '0' ? 'Zero' : ONES[Number(d)]))
+      .join(' ');
+    return `${intWords} Point ${decWords}`;
+  }
+  return intWords;
+}
+
 export function evaluateExpression(rawInput, options = {}) {
   const ast = parseExpressionAST(rawInput);
   if (!ast) return null;

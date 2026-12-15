@@ -1,4 +1,4 @@
-import { evaluateExpression, evaluateLivePreview, formatMaxDecimals, formatNumber } from '../src/engine/math-engine.js';
+import { evaluateExpression, evaluateLivePreview, formatMaxDecimals, formatNumber, numberToIndianWords } from '../src/engine/math-engine.js';
 import { evaluateMultiFormula, evaluateUnitPair, validateFormulaDefinition } from '../src/engine/formula-engine.js';
 import { convertNumeralBase, convertUnitValue } from '../src/converters/unit-definitions.js';
 import { DEFAULT_USD_RATES, convertCurrency } from '../src/converters/currency.js';
@@ -253,6 +253,12 @@ assertEqual(formatMaxDecimals(12345678.9, 2), '1,23,45,678.9', 'finance format u
 assertEqual(formatMaxDecimals(-1234567.89, 2), '-12,34,567.89', 'finance format handles negative Indian grouping');
 assertEqual(formatMaxDecimals(12.5001, 2), '12.5', 'finance format keeps 1 decimal when second is zero');
 assertEqual(formatMaxDecimals(0.004, 2), '0', 'finance format rounds tiny values to 0');
+assertEqual(numberToIndianWords('0'), 'Zero', 'words: 0');
+assertEqual(numberToIndianWords('1000000'), 'Ten Lakh', 'words: 10,00,000 -> Ten Lakh');
+assertEqual(numberToIndianWords('150000'), 'One Lakh Fifty Thousand', 'words: 1,50,000');
+assertEqual(numberToIndianWords('25000000'), 'Two Crore Fifty Lakh', 'words: 2,50,00,000');
+assertEqual(numberToIndianWords('1234.56'), 'One Thousand Two Hundred Thirty Four Point Five Six', 'words: decimal');
+assertEqual(numberToIndianWords(''), '', 'words: empty input');
 
 print(`Tests completed: ${passed} passed, ${failed} failed`);
 if (failed > 0) {

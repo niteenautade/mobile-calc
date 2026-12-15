@@ -12,7 +12,7 @@ import {
   calculateSplitBill,
   calculateSWP,
 } from '../converters/finance-calculators.js';
-import { formatMaxDecimals as fmt } from '../engine/math-engine.js';
+import { formatMaxDecimals as fmt, numberToIndianWords } from '../engine/math-engine.js';
 import { escapeHtml, renderSubViewHeader } from './dom-helpers.js';
 
 const FINANCE_TILES = [
@@ -268,6 +268,7 @@ export function createFinanceView(container) {
           <div class="field-row">
             <label class="field-label">Total Investment</label>
             <input class="input" type="number" step="any" data-fin="swp.principal" value="${escapeHtml(state.swp.principal)}" />
+            <div id="swpPrincipalWords" class="stat-label" style="min-height:15px;color:var(--text-secondary);">${escapeHtml(numberToIndianWords(state.swp.principal))}</div>
           </div>
           <div class="field-row">
             <label class="field-label">Monthly Withdrawal</label>
@@ -413,6 +414,9 @@ export function createFinanceView(container) {
     if (group === 'sip' && field === 'stepUpType') {
       const lbl = container.querySelector('#sipStepUpLabel');
       if (lbl) lbl.textContent = `Annual Step-Up (${el.value === 'amount' ? 'Amt' : '%'})`;
+    } else if (group === 'swp' && field === 'principal') {
+      const wordsEl = container.querySelector('#swpPrincipalWords');
+      if (wordsEl) wordsEl.textContent = numberToIndianWords(el.value);
     }
     const box = container.querySelector('#finResultBox');
     if (box) box.innerHTML = renderResultHTML(state.activeTool);
