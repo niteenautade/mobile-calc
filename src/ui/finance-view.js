@@ -111,10 +111,12 @@ export function createFinanceView(container) {
         const depletedText = r.depletedAfterMonths
           ? `Corpus exhausted in ${Math.floor(r.depletedAfterMonths / 12)}y ${r.depletedAfterMonths % 12}m`
           : `Corpus sustains all ${state.swp.years} years`;
+        const roundedFinal = Math.round((r.finalValue + 1e-12) * 100) / 100;
         return `
           <div class="result-hero">
-            <div class="result-hero-label">Final Remaining Value</div>
+            <div class="result-hero-label">Final Balance Amount</div>
             <div class="result-hero-value">${fmt(r.finalValue)}</div>
+            <div class="stat-label" style="color:var(--text-secondary);">${escapeHtml(numberToIndianWords(roundedFinal))}</div>
           </div>
           <div class="status-banner ${r.depletedAfterMonths ? 'error' : 'success'}">
             <span>${escapeHtml(depletedText)}</span>
