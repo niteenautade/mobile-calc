@@ -118,8 +118,16 @@ function initApp() {
 
   async function clearUiCacheAndRefresh() {
     clearCacheRefreshBtn.disabled = true;
-    clearCacheRefreshBtn.textContent = 'Clearing cache...';
+    clearCacheRefreshBtn.textContent = 'Refreshing...';
     try {
+      const swRes = await fetch(`./sw.js?_cb=${Date.now()}`, { cache: 'reload' });
+      if (!swRes.ok) throw new Error('Network check failed');
+      const swText = await swRes.text();
+      const assets = new Set(['./', './index.html']);
+      for (const m of swText.matchAll(/'(\.\/[^']*)'/g)) {
+        assets.add(m[1]);
+      }
+
       if ('caches' in window) {
         const keys = await caches.keys();
         await Promise.all(keys.map((k) => caches.delete(k)));
@@ -128,10 +136,17 @@ function initApp() {
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.map((r) => r.unregister()));
       }
+
+      await Promise.allSettled([...assets].map((asset) => fetch(asset, { cache: 'reload' })));
+
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('_cb', String(Date.now()));
+      window.location.replace(nextUrl.toString());
     } catch {
-      // Reload even if Cache/ServiceWorker APIs are unavailable
+      clearCacheRefreshBtn.disabled = false;
+      clearCacheRefreshBtn.textContent = 'Clear UI Cache & Refresh';
+      showToast('Offline — connect to internet to update');
     }
-    window.location.reload();
   }
 
   const calcView = createCalculatorView(document.getElementById('panel-calculator'), {
@@ -266,12 +281,21 @@ function initApp() {
     }
   });
 
+  if (window.location.search.includes('_cb=')) {
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete('_cb');
+    history.replaceState(null, '', cleanUrl.toString());
+  }
+
   applyTheme(initialTheme);
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // Non-fatal in dev or unsupported contexts
-    });
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {
+        // Non-fatal in dev or unsupported contexts
+      });
   }
 }
 
