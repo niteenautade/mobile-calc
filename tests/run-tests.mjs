@@ -215,6 +215,9 @@ assertEqual(split.perPerson, 30, 'split bill per person');
 assertEqual(formatNumber(1234567.89), '1,234,567.89', 'number formatting with commas');
 assertEqual(formatMaxDecimals(8884.878868, 2), '8,884.88', 'finance format rounds up to 2 decimals');
 assertEqual(formatMaxDecimals(1000, 2), '1,000', 'finance format strips trailing zeros');
+assertEqual(formatMaxDecimals(100000, 2), '1,00,000', 'finance format uses Indian lakh grouping by default');
+assertEqual(formatMaxDecimals(12345678.9, 2), '1,23,45,678.9', 'finance format uses Indian crore grouping');
+assertEqual(formatMaxDecimals(-1234567.89, 2), '-12,34,567.89', 'finance format handles negative Indian grouping');
 assertEqual(formatMaxDecimals(12.5001, 2), '12.5', 'finance format keeps 1 decimal when second is zero');
 assertEqual(formatMaxDecimals(0.004, 2), '0', 'finance format rounds tiny values to 0');
 

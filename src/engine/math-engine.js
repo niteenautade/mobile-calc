@@ -442,9 +442,22 @@ export function cleanFloat(num) {
   return Number(num.toPrecision(12));
 }
 
-function addCommas(numStr) {
+function addCommas(numStr, grouping = 'standard') {
   const [intPart, decPart] = numStr.split('.');
-  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  let formattedInt;
+  if (grouping === 'indian') {
+    const sign = intPart.startsWith('-') ? '-' : '';
+    const digits = sign ? intPart.slice(1) : intPart;
+    if (digits.length <= 3) {
+      formattedInt = intPart;
+    } else {
+      const last3 = digits.slice(-3);
+      const rest = digits.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+      formattedInt = `${sign}${rest},${last3}`;
+    }
+  } else {
+    formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
   return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
 }
 
@@ -457,10 +470,10 @@ export function formatNumber(num, maxDigits = 12) {
     return cleaned.toExponential(6).replace(/\.?0+e/, 'e');
   }
   const str = Number(cleaned.toPrecision(maxDigits)).toString();
-  return addCommas(str);
+  return addCommas(str, 'standard');
 }
 
-export function formatMaxDecimals(num, maxDecimals = 2) {
+export function formatMaxDecimals(num, maxDecimals = 2, grouping = 'indian') {
   if (!Number.isFinite(num)) return 'Error';
   const cleaned = cleanFloat(num);
   if (Math.abs(cleaned) >= 1e12) {
@@ -469,7 +482,7 @@ export function formatMaxDecimals(num, maxDecimals = 2) {
   const factor = Math.pow(10, maxDecimals);
   const rounded = Math.round((cleaned + Math.sign(cleaned) * 1e-12) * factor) / factor;
   if (rounded === 0) return '0';
-  return addCommas(rounded.toString());
+  return addCommas(rounded.toString(), grouping);
 }
 
 export function evaluateExpression(rawInput, options = {}) {

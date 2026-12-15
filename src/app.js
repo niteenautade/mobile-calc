@@ -48,6 +48,10 @@ function initApp() {
   const historyList = document.getElementById('historyList');
   const closeHistoryBtn = document.getElementById('closeHistoryBtn');
   const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const settingsDrawer = document.getElementById('settingsDrawer');
+  const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+  const clearCacheRefreshBtn = document.getElementById('clearCacheRefreshBtn');
   const toastEl = document.getElementById('toast');
 
   let currentTab = 'calculator';
@@ -59,6 +63,9 @@ function initApp() {
     currentTheme = mode;
     document.documentElement.setAttribute('data-theme', mode);
     themeBtn.textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
+    document.querySelectorAll('[data-set-theme]').forEach((chip) => {
+      chip.classList.toggle('active', chip.dataset.setTheme === mode);
+    });
     try {
       localStorage.setItem(THEME_STORAGE_KEY, mode);
     } catch {
@@ -100,6 +107,34 @@ function initApp() {
   function closeHistory() {
     historyDrawer.classList.remove('open');
     historyDrawer.setAttribute('aria-hidden', 'true');
+  }
+
+  function openSettings() {
+    settingsDrawer.classList.add('open');
+    settingsDrawer.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeSettings() {
+    settingsDrawer.classList.remove('open');
+    settingsDrawer.setAttribute('aria-hidden', 'true');
+  }
+
+  async function clearUiCacheAndRefresh() {
+    clearCacheRefreshBtn.disabled = true;
+    clearCacheRefreshBtn.textContent = 'Clearing cache...';
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch {
+      // Reload even if Cache/ServiceWorker APIs are unavailable
+    }
+    window.location.reload();
   }
 
   const calcView = createCalculatorView(document.getElementById('panel-calculator'), {
@@ -148,7 +183,7 @@ function initApp() {
   mainContent.addEventListener(
     'touchstart',
     (e) => {
-      if (e.touches.length !== 1 || historyDrawer.classList.contains('open')) {
+      if (e.touches.length !== 1 || historyDrawer.classList.contains('open') || settingsDrawer.classList.contains('open')) {
         swipeTracking = false;
         return;
       }
@@ -218,11 +253,25 @@ function initApp() {
     showToast('History cleared');
   });
 
+  settingsBtn.addEventListener('click', openSettings);
+  closeSettingsBtn.addEventListener('click', closeSettings);
+  settingsDrawer.addEventListener('click', (e) => {
+    if (e.target === settingsDrawer) closeSettings();
+    const chip = e.target.closest('[data-set-theme]');
+    if (chip) {
+      applyTheme(chip.dataset.setTheme);
+      showToast(`Theme: ${chip.dataset.setTheme.charAt(0).toUpperCase() + chip.dataset.setTheme.slice(1)}`);
+    }
+  });
+  clearCacheRefreshBtn.addEventListener('click', clearUiCacheAndRefresh);
+
   document.addEventListener('keydown', (e) => {
-    if (currentTab === 'calculator' && !historyDrawer.classList.contains('open')) {
+    const modalOpen = historyDrawer.classList.contains('open') || settingsDrawer.classList.contains('open');
+    if (currentTab === 'calculator' && !modalOpen) {
       calcView.handleKeyboard(e);
-    } else if (e.key === 'Escape' && historyDrawer.classList.contains('open')) {
+    } else if (e.key === 'Escape' && modalOpen) {
       closeHistory();
+      closeSettings();
     }
   });
 
