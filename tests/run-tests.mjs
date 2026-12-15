@@ -241,6 +241,10 @@ const swpDepleted = calculateSWP({ principal: 10000, monthlyWithdrawal: 3000, an
 assertEqual(swpDepleted.finalValue, 0, 'SWP depleted final value is 0');
 assertEqual(swpDepleted.depletedAfterMonths, 4, 'SWP depletes in month 4');
 assertEqual(swpDepleted.totalWithdrawn, 10000, 'SWP depleted total withdrawn equals principal');
+const swpCagrDefault = calculateSWP({ principal: 10000000, monthlyWithdrawal: 50000, annualReturn: 12, years: 50 });
+assertApprox(swpCagrDefault.finalValue, 1372430610.26, 1, 'SWP default 1Cr/50k/12%/50y effective CAGR');
+const swpNominal = calculateSWP({ principal: 10000000, monthlyWithdrawal: 50000, annualReturn: 12, years: 50, compounding: 'nominal' });
+assertApprox(swpNominal.finalValue, 1962916985, 1, 'SWP 1Cr/50k/12%/50y nominal r/12');
 const gstInc = calculateGST({ amount: 1180, ratePct: 18, inclusive: true });
 assertApprox(gstInc.netAmount, 1000, 1e-6, 'GST inclusive extraction');
 const split = calculateSplitBill({ billAmount: 100, tipPct: 20, people: 4 });

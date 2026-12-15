@@ -143,7 +143,7 @@ export function calculateSIP({
   };
 }
 
-export function calculateSWP({ principal, monthlyWithdrawal, annualReturn, years }) {
+export function calculateSWP({ principal, monthlyWithdrawal, annualReturn, years, compounding = 'cagr' }) {
   const P = Number(principal);
   const W = Number(monthlyWithdrawal);
   const rAnnual = Number(annualReturn);
@@ -157,13 +157,14 @@ export function calculateSWP({ principal, monthlyWithdrawal, annualReturn, years
     !Number.isFinite(rAnnual) ||
     rAnnual < 0 ||
     !Number.isFinite(yrs) ||
-    yrs <= 0
+    yrs <= 0 ||
+    (compounding !== 'cagr' && compounding !== 'nominal')
   ) {
     throw new Error('Enter positive investment, withdrawal, duration, and non-negative return %');
   }
 
   const months = Math.round(yrs * 12);
-  const rMonthly = rAnnual / 12 / 100;
+  const rMonthly = compounding === 'nominal' ? rAnnual / 12 / 100 : Math.pow(1 + rAnnual / 100, 1 / 12) - 1;
   let balance = P;
   let totalWithdrawn = 0;
   let depletedAfterMonths = null;
