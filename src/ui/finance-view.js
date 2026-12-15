@@ -41,7 +41,7 @@ export function createFinanceView(container) {
     loan: { principal: '500000', annualRate: '8.5', months: '60' },
     mortgage: { homePrice: '400000', downPayment: '80000', annualRate: '6.5', years: '30' },
     sip: { monthlyAmount: '5000', initialLumpSum: '0', annualReturn: '12', years: '10', stepUpValue: '0', stepUpType: 'percent' },
-    swp: { principal: '1000000', monthlyWithdrawal: '8000', annualReturn: '8', years: '10' },
+    swp: { principal: '10000000', monthlyWithdrawal: '50000', annualReturn: '12', years: '50' },
     investment: { mode: 'sip', amount: '5000', annualReturn: '12', years: '10' },
     gst: { amount: '1000', ratePct: '18', inclusive: false },
     split: { billAmount: '120', tipPct: '15', people: '4' },
