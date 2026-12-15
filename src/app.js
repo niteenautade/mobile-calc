@@ -41,7 +41,6 @@ function saveHistory(list) {
 
 function initApp() {
   const appShell = document.getElementById('appShell');
-  const themeBtn = document.getElementById('themeBtn');
   const floatingToggleBtn = document.getElementById('floatingToggleBtn');
   const historyBtn = document.getElementById('historyBtn');
   const historyDrawer = document.getElementById('historyDrawer');
@@ -55,14 +54,12 @@ function initApp() {
   const toastEl = document.getElementById('toast');
 
   let currentTab = 'calculator';
-  let currentTheme = loadTheme();
+  const initialTheme = loadTheme();
   let history = loadHistory();
   let toastTimer = null;
 
   function applyTheme(mode) {
-    currentTheme = mode;
     document.documentElement.setAttribute('data-theme', mode);
-    themeBtn.textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
     document.querySelectorAll('[data-set-theme]').forEach((chip) => {
       chip.classList.toggle('active', chip.dataset.setTheme === mode);
     });
@@ -222,12 +219,6 @@ function initApp() {
     { passive: true }
   );
 
-  themeBtn.addEventListener('click', () => {
-    const next = THEMES[(THEMES.indexOf(currentTheme) + 1) % THEMES.length];
-    applyTheme(next);
-    showToast(`Theme: ${next.charAt(0).toUpperCase() + next.slice(1)}`);
-  });
-
   floatingToggleBtn.addEventListener('click', () => {
     const active = appShell.classList.toggle('floating-mode');
     floatingToggleBtn.classList.toggle('active', active);
@@ -275,7 +266,7 @@ function initApp() {
     }
   });
 
-  applyTheme(currentTheme);
+  applyTheme(initialTheme);
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {
