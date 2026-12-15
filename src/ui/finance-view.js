@@ -40,7 +40,7 @@ export function createFinanceView(container) {
     activeTool: null,
     loan: { principal: '500000', annualRate: '8.5', months: '60' },
     mortgage: { homePrice: '400000', downPayment: '80000', annualRate: '6.5', years: '30' },
-    sip: { monthlyAmount: '5000', initialLumpSum: '0', annualReturn: '12', years: '10', stepUpPct: '0' },
+    sip: { monthlyAmount: '5000', initialLumpSum: '0', annualReturn: '12', years: '10', stepUpValue: '0', stepUpType: 'percent' },
     swp: { principal: '1000000', monthlyWithdrawal: '8000', annualReturn: '8', years: '10' },
     investment: { mode: 'sip', amount: '5000', annualReturn: '12', years: '10' },
     gst: { amount: '1000', ratePct: '18', inclusive: false },
@@ -102,6 +102,7 @@ export function createFinanceView(container) {
           <div class="stat-grid">
             <div class="stat-box"><span class="stat-label">Invested Amount</span><span class="stat-value">${fmt(r.invested)}</span></div>
             <div class="stat-box"><span class="stat-label">Est. Returns</span><span class="stat-value" style="color:var(--success);">${fmt(r.estReturns)}</span></div>
+            <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Absolute Return</span><span class="stat-value" style="color:var(--success);">${fmt(r.absoluteReturnPct)}%</span></div>
           </div>
         `;
       }
@@ -246,9 +247,18 @@ export function createFinanceView(container) {
               <input class="input" type="number" step="any" data-fin="sip.years" value="${escapeHtml(state.sip.years)}" />
             </div>
           </div>
-          <div class="field-row">
-            <label class="field-label">Annual Step-Up (% optional)</label>
-            <input class="input" type="number" step="any" data-fin="sip.stepUpPct" value="${escapeHtml(state.sip.stepUpPct)}" />
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Step-Up Type</label>
+              <select class="input" data-fin="sip.stepUpType">
+                <option value="percent" ${state.sip.stepUpType === 'percent' ? 'selected' : ''}>Percentage (%)</option>
+                <option value="amount" ${state.sip.stepUpType === 'amount' ? 'selected' : ''}>Amount</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label class="field-label" id="sipStepUpLabel">Annual Step-Up (${state.sip.stepUpType === 'amount' ? 'Amt' : '%'})</label>
+              <input class="input" type="number" step="any" data-fin="sip.stepUpValue" value="${escapeHtml(state.sip.stepUpValue)}" />
+            </div>
           </div>
         </div>
       `;
@@ -396,14 +406,21 @@ export function createFinanceView(container) {
     }
   });
 
-  container.addEventListener('input', (e) => {
-    const el = e.target;
-    if (el.dataset.fin) {
-      const [group, field] = el.dataset.fin.split('.');
-      state[group][field] = el.value;
-      const box = container.querySelector('#finResultBox');
-      if (box) box.innerHTML = renderResultHTML(state.activeTool);
+  function updateFinanceField(el) {
+    if (!el.dataset.fin) return;
+    const [group, field] = el.dataset.fin.split('.');
+    state[group][field] = el.value;
+    if (group === 'sip' && field === 'stepUpType') {
+      const lbl = container.querySelector('#sipStepUpLabel');
+      if (lbl) lbl.textContent = `Annual Step-Up (${el.value === 'amount' ? 'Amt' : '%'})`;
     }
+    const box = container.querySelector('#finResultBox');
+    if (box) box.innerHTML = renderResultHTML(state.activeTool);
+  }
+
+  container.addEventListener('input', (e) => updateFinanceField(e.target));
+  container.addEventListener('change', (e) => {
+    if (e.target.tagName === 'SELECT') updateFinanceField(e.target);
   });
 
   render();

@@ -82,15 +82,24 @@ export function calculateInvestment({ mode, amount, annualReturn, years }) {
     estReturns: cleanFloat(estReturns),
     futureValue: cleanFloat(futureValue),
     returnsSharePct: futureValue > 0 ? cleanFloat((estReturns / futureValue) * 100) : 0,
+    absoluteReturnPct: invested > 0 ? cleanFloat((estReturns / invested) * 100) : 0,
   };
 }
 
-export function calculateSIP({ monthlyAmount, annualReturn, years, stepUpPct = 0, initialLumpSum = 0 }) {
+export function calculateSIP({
+  monthlyAmount,
+  annualReturn,
+  years,
+  stepUpValue,
+  stepUpType = 'percent',
+  stepUpPct = 0,
+  initialLumpSum = 0,
+}) {
   const initial = Number(initialLumpSum);
   const baseMonthly = Number(monthlyAmount);
   const rAnnual = Number(annualReturn);
   const yrs = Number(years);
-  const stepUp = Number(stepUpPct);
+  const stepUp = Number(stepUpValue !== undefined ? stepUpValue : stepUpPct);
 
   if (
     !Number.isFinite(initial) ||
@@ -103,9 +112,10 @@ export function calculateSIP({ monthlyAmount, annualReturn, years, stepUpPct = 0
     !Number.isFinite(yrs) ||
     yrs <= 0 ||
     !Number.isFinite(stepUp) ||
-    stepUp < 0
+    stepUp < 0 ||
+    (stepUpType !== 'percent' && stepUpType !== 'amount')
   ) {
-    throw new Error('Enter valid lump sum / monthly SIP, duration, and non-negative return & step-up %');
+    throw new Error('Enter valid lump sum / monthly SIP, duration, and non-negative return & step-up');
   }
 
   const months = Math.round(yrs * 12);
@@ -115,7 +125,10 @@ export function calculateSIP({ monthlyAmount, annualReturn, years, stepUpPct = 0
 
   for (let m = 0; m < months; m++) {
     const yearIndex = Math.floor(m / 12);
-    const contribution = baseMonthly * Math.pow(1 + stepUp / 100, yearIndex);
+    const contribution =
+      stepUpType === 'amount'
+        ? baseMonthly + stepUp * yearIndex
+        : baseMonthly * Math.pow(1 + stepUp / 100, yearIndex);
     invested += contribution;
     futureValue = (futureValue + contribution) * (1 + rMonthly);
   }
@@ -126,6 +139,7 @@ export function calculateSIP({ monthlyAmount, annualReturn, years, stepUpPct = 0
     estReturns: cleanFloat(estReturns),
     futureValue: cleanFloat(futureValue),
     returnsSharePct: futureValue > 0 ? cleanFloat((estReturns / futureValue) * 100) : 0,
+    absoluteReturnPct: invested > 0 ? cleanFloat((estReturns / invested) * 100) : 0,
   };
 }
 
