@@ -121,3 +121,21 @@ export function calculatePercentage(mode, a, b) {
       throw new Error('Unknown percentage mode');
   }
 }
+
+export const STOCK_TARGET_MULTIPLIERS = Object.freeze([1.0314, 1.035, 1.04, 1.0471, 1.05, 1.0628]);
+
+export function calculateStockTargets(currentPrice) {
+  const x = Number(currentPrice);
+  if (!Number.isFinite(x) || x <= 0) {
+    throw new Error('Enter a positive stock price');
+  }
+  return STOCK_TARGET_MULTIPLIERS.map((multiplier) => {
+    const targetPrice = cleanFloat(x * multiplier);
+    return {
+      multiplier,
+      pctGain: cleanFloat((multiplier - 1) * 100),
+      targetPrice,
+      gainPerShare: cleanFloat(targetPrice - x),
+    };
+  });
+}

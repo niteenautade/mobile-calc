@@ -8,6 +8,7 @@ import {
   calculateDateDiff,
   calculateDiscount,
   calculatePercentage,
+  calculateStockTargets,
 } from '../src/converters/life-calculators.js';
 import {
   calculateGST,
@@ -186,6 +187,15 @@ assertEqual(calculateDiscount({ price: 1000, discountPct: 20, taxPct: 10 }).fina
 assertEqual(calculatePercentage('percentOf', 15, 200).value, 30, '15% of 200');
 assertEqual(calculatePercentage('whatPercent', 50, 200).value, 25, '50 is 25% of 200');
 assertEqual(calculatePercentage('percentChange', 100, 125).value, 25, '100 -> 125 is +25%');
+const stockTargets = calculateStockTargets(100);
+assertEqual(stockTargets.length, 6, 'stock targets count is 6');
+assertEqual(stockTargets[0].targetPrice, 103.14, 'stock target x*1.0314');
+assertEqual(stockTargets[1].targetPrice, 103.5, 'stock target x*1.035');
+assertEqual(stockTargets[2].targetPrice, 104, 'stock target x*1.04');
+assertEqual(stockTargets[3].targetPrice, 104.71, 'stock target x*1.0471');
+assertEqual(stockTargets[4].targetPrice, 105, 'stock target x*1.05');
+assertEqual(stockTargets[5].targetPrice, 106.28, 'stock target x*1.0628');
+assertThrows(() => calculateStockTargets(0), 'positive stock price', 'reject zero stock price');
 
 const loan = calculateLoan({ principal: 100000, annualRate: 12, months: 12 });
 assertApprox(loan.emi, 8884.878868, 1e-3, 'loan EMI');

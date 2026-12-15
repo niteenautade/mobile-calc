@@ -8,7 +8,7 @@
  */
 
 import { CURRENCIES, convertCurrency, loadCurrencyState, refreshLiveRates, saveCurrencyState } from '../converters/currency.js';
-import { calculateAge, calculateBMI, calculateDateDiff, calculateDiscount, calculatePercentage } from '../converters/life-calculators.js';
+import { calculateAge, calculateBMI, calculateDateDiff, calculateDiscount, calculatePercentage, calculateStockTargets } from '../converters/life-calculators.js';
 import { NUMERAL_BASES, UNIT_CATEGORIES, convertNumeralBase, convertUnitValue, formatConvertedValue } from '../converters/unit-definitions.js';
 import { formatNumber } from '../engine/math-engine.js';
 import { createCustomFormulasView } from './custom-formulas-view.js';
@@ -31,6 +31,7 @@ const CONVERTER_TILES = [
   { id: 'date', name: 'Date', icon: 'date' },
   { id: 'discount', name: 'Discount', icon: 'discount' },
   { id: 'percentage', name: 'Percentage', icon: 'percent' },
+  { id: 'stockTarget', name: 'Stock Target', icon: 'stock' },
 ];
 
 const ICONS = {
@@ -50,6 +51,7 @@ const ICONS = {
   date: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
   discount: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-8-8V4h8l8 8z"/><circle cx="9" cy="9" r="1.5"/></svg>',
   percent: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+  stock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>',
 };
 
 function todayISO() {
@@ -88,6 +90,7 @@ export function createConverterView(container, { showToast }) {
     dateDiff: { start: '2026-01-01', end: todayISO() },
     discount: { price: '1000', discountPct: '20', taxPct: '0' },
     percentage: { mode: 'percentOf', a: '15', b: '200' },
+    stockTarget: { price: '100' },
   };
 
   let customFormulasController = null;
@@ -549,7 +552,50 @@ export function createConverterView(container, { showToast }) {
           </div>
         </div>
       `;
+      return;
     }
+
+    if (toolId === 'stockTarget') {
+      let resHTML = '';
+      try {
+        resHTML = buildStockTargetHTML();
+      } catch (err) {
+        resHTML = `<div class="status-banner error">${escapeHtml(err.message)}</div>`;
+      }
+      container.innerHTML = `
+        <div class="subview">
+          ${renderSubViewHeader({ title: 'Stock Target Price', backAction: 'back-grid' })}
+          <div class="subview-body">
+            <div class="card">
+              <div class="field-row">
+                <label class="field-label">Current Stock Price (x)</label>
+                <input class="input" type="number" step="any" data-life="stockTarget.price" value="${escapeHtml(state.stockTarget.price)}" />
+              </div>
+            </div>
+            <div id="lifeResultBox">${resHTML}</div>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  function buildStockTargetHTML() {
+    const targets = calculateStockTargets(state.stockTarget.price);
+    return `
+      <div class="stat-grid">
+        ${targets
+          .map(
+            (t) => `
+            <div class="result-hero" style="padding:12px;">
+              <div class="result-hero-label">×${t.multiplier} (+${t.pctGain}%)</div>
+              <div class="result-hero-value" style="font-size:21px;">${formatNumber(t.targetPrice, 10)}</div>
+              <div class="stat-label">+${formatNumber(t.gainPerShare, 8)} / share</div>
+            </div>
+          `
+          )
+          .join('')}
+      </div>
+    `;
   }
 
   function render() {
@@ -832,6 +878,8 @@ export function createConverterView(container, { showToast }) {
         box.innerHTML = `
           <div class="result-hero"><div class="result-hero-label">${escapeHtml(r.label)}</div><div class="result-hero-value">${formatNumber(r.value)}${r.suffix || ''}</div></div>
         `;
+      } else if (toolId === 'stockTarget') {
+        box.innerHTML = buildStockTargetHTML();
       }
     } catch (err) {
       box.innerHTML = `<div class="status-banner error">${escapeHtml(err.message)}</div>`;
