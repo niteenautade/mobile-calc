@@ -24,6 +24,7 @@ import {
   exportFormulasJSON,
   importFormulasJSON,
   loadFormulas,
+  reorderArray,
   upsertFormula,
 } from '../src/formulas/custom-store.js';
 
@@ -175,6 +176,9 @@ assertEqual(imported.ok, true, 're-import exported JSON');
 assertEqual(imported.importedCount, added.formulas.length, 'imported count matches');
 assertEqual(importFormulasJSON('{bad json', formulas).ok, false, 'reject invalid JSON import');
 assertEqual(deleteFormula(added.formulas, added.formula.id).length, formulas.length, 'delete custom formula');
+assertEqual(reorderArray(['a', 'b', 'c'], 0, 2).join(','), 'b,c,a', 'reorderArray moves item forward');
+assertEqual(reorderArray(['a', 'b', 'c'], 2, 0).join(','), 'c,a,b', 'reorderArray moves item backward');
+assertEqual(reorderArray(['a', 'b', 'c'], 0, 99).join(','), 'a,b,c', 'reorderArray ignores out-of-bounds');
 
 // 3. Unit & Numeral Converters
 assertApprox(convertUnitValue('length', 'km', 'm', 2.5), 2500, 1e-9, '2.5 km -> m');

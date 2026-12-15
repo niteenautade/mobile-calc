@@ -206,3 +206,20 @@ export function importFormulasJSON(jsonText, existingFormulas = []) {
   }
   return { ok: true, importedCount: validItems.length, formulas: [...map.values()] };
 }
+
+export function reorderArray(list, fromIndex, toIndex) {
+  if (!Array.isArray(list)) return [];
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= list.length ||
+    toIndex >= list.length ||
+    fromIndex === toIndex
+  ) {
+    return [...list];
+  }
+  const next = [...list];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
+}

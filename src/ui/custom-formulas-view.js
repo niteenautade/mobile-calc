@@ -14,6 +14,7 @@ import {
   exportFormulasJSON,
   importFormulasJSON,
   loadFormulas,
+  reorderArray,
   saveFormulas,
   upsertFormula,
 } from '../formulas/custom-store.js';
@@ -311,9 +312,12 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast, i
       const outputsHTML = (d.outputs || [])
         .map(
           (out, idx) => `
-          <div class="card" style="padding:10px;gap:8px;">
+          <div class="card formula-out-card" data-out-card="${idx}" style="padding:10px;gap:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span class="field-label">Output Formula #${idx + 1}</span>
+              <div style="display:flex;align-items:center;gap:4px;">
+                ${d.outputs.length > 1 ? `<button type="button" class="drag-handle" data-drag-output="${idx}" title="Drag to reorder" aria-label="Drag output formula ${idx + 1} to reorder">⋮⋮</button>` : ''}
+                <span class="field-label">Output Formula #${idx + 1}</span>
+              </div>
               ${d.outputs.length > 1 ? `<button class="btn btn-sm btn-danger" data-rm-output="${idx}">Remove</button>` : ''}
             </div>
             <div class="field-row-inline">
@@ -341,7 +345,7 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast, i
           <span class="section-label" style="margin:0;">Output Formulas</span>
           <button class="btn btn-sm btn-secondary" data-cmd="add-output">+ Formula</button>
         </div>
-        ${outputsHTML}
+        <div id="draftOutputsList" style="display:flex;flex-direction:column;gap:8px;">${outputsHTML}</div>
         ${previewRes && previewRes.ok ? `<div class="status-banner success">Test preview (defaults): ${previewRes.results.map((r) => `${escapeHtml(r.label)} = ${escapeHtml(r.formatted)}`).join(' · ')}</div>` : ''}
       `;
     }
@@ -640,6 +644,64 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast, i
         };
         reader.readAsText(e.target.files[0]);
       }
+    },
+    { signal: ac.signal }
+  );
+
+  container.addEventListener(
+    'pointerdown',
+    (e) => {
+      const handle = e.target.closest('[data-drag-output]');
+      if (!handle || !state.draft || state.screen !== 'edit') return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      const listEl = container.querySelector('#draftOutputsList');
+      const card = handle.closest('[data-out-card]');
+      if (!listEl || !card) return;
+
+      e.preventDefault();
+      try {
+        handle.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable
+      }
+
+      const startIdx = [...listEl.children].indexOf(card);
+      let dragIdx = startIdx;
+      card.classList.add('dragging');
+
+      const onMove = (ev) => {
+        while (card.previousElementSibling) {
+          const prev = card.previousElementSibling;
+          const prevRect = prev.getBoundingClientRect();
+          if (ev.clientY >= prevRect.top + prevRect.height / 2) break;
+          listEl.insertBefore(card, prev);
+          state.draft.outputs = reorderArray(state.draft.outputs, dragIdx, dragIdx - 1);
+          dragIdx -= 1;
+        }
+        while (card.nextElementSibling) {
+          const next = card.nextElementSibling;
+          const nextRect = next.getBoundingClientRect();
+          if (ev.clientY <= nextRect.top + nextRect.height / 2) break;
+          listEl.insertBefore(next, card);
+          state.draft.outputs = reorderArray(state.draft.outputs, dragIdx, dragIdx + 1);
+          dragIdx += 1;
+        }
+      };
+
+      const onEnd = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onEnd);
+        window.removeEventListener('pointercancel', onEnd);
+        card.classList.remove('dragging');
+        if (dragIdx !== startIdx) {
+          render();
+        }
+      };
+
+      window.addEventListener('pointermove', onMove, { signal: ac.signal });
+      window.addEventListener('pointerup', onEnd, { signal: ac.signal });
+      window.addEventListener('pointercancel', onEnd, { signal: ac.signal });
     },
     { signal: ac.signal }
   );

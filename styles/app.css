@@ -979,6 +979,39 @@ button {
   text-transform: uppercase;
 }
 
+.drag-handle {
+  touch-action: none;
+  cursor: grab;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: 1;
+  user-select: none;
+}
+
+.drag-handle:hover {
+  background: var(--bg-key-fn);
+  color: var(--text-primary);
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+  color: var(--accent);
+}
+
+.formula-out-card {
+  transition: box-shadow var(--transition-fast), border-color var(--transition-fast);
+}
+
+.formula-out-card.dragging {
+  border-color: var(--accent);
+  box-shadow: 0 8px 24px rgba(255, 103, 0, 0.24);
+  opacity: 0.94;
+}
+
 .empty-state {
   text-align: center;
   padding: 32px 16px;
