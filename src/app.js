@@ -1,0 +1,185 @@
+/**
+ * Main Application Shell: Tab Navigation, HyperOS Themes (Auto/Light/Dark),
+ * Floating/Compact Toggle, History Drawer, Toast, and Service Worker registration.
+ */
+
+import { createCalculatorView } from './ui/calculator-view.js';
+import { createConverterView } from './ui/converter-view.js';
+import { escapeHtml } from './ui/dom-helpers.js';
+import { createFinanceView } from './ui/finance-view.js';
+
+const THEME_STORAGE_KEY = 'miui_calc_theme_v1';
+const HISTORY_STORAGE_KEY = 'miui_calc_history_v1';
+const THEMES = ['auto', 'light', 'dark'];
+
+function loadTheme() {
+  try {
+    const val = localStorage.getItem(THEME_STORAGE_KEY);
+    return THEMES.includes(val) ? val : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(list) {
+  try {
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(list.slice(0, 100)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function initApp() {
+  const appShell = document.getElementById('appShell');
+  const themeBtn = document.getElementById('themeBtn');
+  const floatingToggleBtn = document.getElementById('floatingToggleBtn');
+  const historyBtn = document.getElementById('historyBtn');
+  const historyDrawer = document.getElementById('historyDrawer');
+  const historyList = document.getElementById('historyList');
+  const closeHistoryBtn = document.getElementById('closeHistoryBtn');
+  const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+  const toastEl = document.getElementById('toast');
+
+  let currentTab = 'calculator';
+  let currentTheme = loadTheme();
+  let history = loadHistory();
+  let toastTimer = null;
+
+  function applyTheme(mode) {
+    currentTheme = mode;
+    document.documentElement.setAttribute('data-theme', mode);
+    themeBtn.textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, mode);
+    } catch {
+      // Ignore
+    }
+  }
+
+  function showToast(msg) {
+    if (!msg) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  function renderHistoryDrawer() {
+    if (history.length === 0) {
+      historyList.innerHTML = '<div class="empty-state">No calculations yet</div>';
+      return;
+    }
+    historyList.innerHTML = history
+      .map(
+        (h) => `
+        <div class="history-row" data-hist-val="${escapeHtml(h.result)}">
+          <div class="history-expr">${escapeHtml(h.expr)}</div>
+          <div class="history-res">= ${escapeHtml(h.result)}</div>
+        </div>
+      `
+      )
+      .join('');
+  }
+
+  function openHistory() {
+    renderHistoryDrawer();
+    historyDrawer.classList.add('open');
+    historyDrawer.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeHistory() {
+    historyDrawer.classList.remove('open');
+    historyDrawer.setAttribute('aria-hidden', 'true');
+  }
+
+  const calcView = createCalculatorView(document.getElementById('panel-calculator'), {
+    getHistory: () => history,
+    addHistory: (entry) => {
+      history = [entry, ...history].slice(0, 100);
+      saveHistory(history);
+    },
+    showToast,
+    onOpenHistory: openHistory,
+  });
+
+  createConverterView(document.getElementById('panel-converter'), { showToast });
+  createFinanceView(document.getElementById('panel-finance'));
+
+  // Tab switching
+  document.querySelector('.tab-nav').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    const nextTab = btn.dataset.tab;
+    if (nextTab === currentTab) return;
+    currentTab = nextTab;
+
+    document.querySelectorAll('.tab-btn').forEach((b) => {
+      const active = b.dataset.tab === currentTab;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('.tab-panel').forEach((p) => {
+      p.classList.toggle('active', p.id === `panel-${currentTab}`);
+    });
+    historyBtn.style.visibility = currentTab === 'calculator' ? 'visible' : 'hidden';
+  });
+
+  themeBtn.addEventListener('click', () => {
+    const next = THEMES[(THEMES.indexOf(currentTheme) + 1) % THEMES.length];
+    applyTheme(next);
+    showToast(`Theme: ${next.charAt(0).toUpperCase() + next.slice(1)}`);
+  });
+
+  floatingToggleBtn.addEventListener('click', () => {
+    const active = appShell.classList.toggle('floating-mode');
+    floatingToggleBtn.classList.toggle('active', active);
+    showToast(active ? 'Compact floating view' : 'Standard view');
+  });
+
+  historyBtn.addEventListener('click', openHistory);
+  closeHistoryBtn.addEventListener('click', closeHistory);
+  historyDrawer.addEventListener('click', (e) => {
+    if (e.target === historyDrawer) closeHistory();
+    const row = e.target.closest('.history-row');
+    if (row && row.dataset.histVal) {
+      calcView.useHistoryItem(row.dataset.histVal);
+      closeHistory();
+    }
+  });
+
+  clearHistoryBtn.addEventListener('click', () => {
+    history = [];
+    saveHistory(history);
+    renderHistoryDrawer();
+    calcView.render();
+    showToast('History cleared');
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (currentTab === 'calculator' && !historyDrawer.classList.contains('open')) {
+      calcView.handleKeyboard(e);
+    } else if (e.key === 'Escape' && historyDrawer.classList.contains('open')) {
+      closeHistory();
+    }
+  });
+
+  applyTheme(currentTheme);
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Non-fatal in dev or unsupported contexts
+    });
+  }
+}
+
+initApp();

@@ -1,0 +1,168 @@
+/**
+ * Persistent storage & JSON import/export for Programmable Custom Formulas.
+ */
+
+import { validateFormulaDefinition } from '../engine/formula-engine.js';
+
+const STORAGE_KEY = 'miui_calc_custom_formulas_v1';
+
+export const DEFAULT_FORMULAS = [
+  {
+    id: 'preset_ohms_law',
+    mode: 'multi',
+    name: "Ohm's Law & Power",
+    category: 'Physics',
+    inputs: [
+      { key: 'I', label: 'Current', unit: 'A', defaultValue: 2 },
+      { key: 'R', label: 'Resistance', unit: 'Ω', defaultValue: 12 },
+    ],
+    outputs: [
+      { key: 'V', label: 'Voltage (V = I × R)', unit: 'V', expr: 'I * R' },
+      { key: 'P', label: 'Power (P = V × I)', unit: 'W', expr: 'V * I' },
+    ],
+  },
+  {
+    id: 'preset_compound_growth',
+    mode: 'multi',
+    name: 'Compound Growth',
+    category: 'Math / Finance',
+    inputs: [
+      { key: 'P', label: 'Principal', unit: '', defaultValue: 10000 },
+      { key: 'r', label: 'Rate / yr', unit: '%', defaultValue: 8 },
+      { key: 't', label: 'Years', unit: 'yr', defaultValue: 5 },
+    ],
+    outputs: [
+      { key: 'A', label: 'Final Amount', unit: '', expr: 'P * (1 + r / 100)^t' },
+      { key: 'G', label: 'Net Gain', unit: '', expr: 'A - P' },
+    ],
+  },
+  {
+    id: 'preset_fuel_efficiency',
+    mode: 'unit_pair',
+    name: 'Fuel Economy (km/L ↔ mpg)',
+    category: '2-Way Unit',
+    unitA: { name: 'Kilometers per Liter', symbol: 'km/L' },
+    unitB: { name: 'Miles per Gallon (US)', symbol: 'mpg' },
+    forwardExpr: 'x * 2.3521458',
+    inverseExpr: 'x / 2.3521458',
+  },
+  {
+    id: 'preset_pressure_psi_bar',
+    mode: 'unit_pair',
+    name: 'Pressure (PSI ↔ Bar)',
+    category: '2-Way Unit',
+    unitA: { name: 'Pound per sq inch', symbol: 'psi' },
+    unitB: { name: 'Bar', symbol: 'bar' },
+    forwardExpr: 'x * 0.06894757',
+    inverseExpr: 'x / 0.06894757',
+  },
+];
+
+function cloneDefaults() {
+  return JSON.parse(JSON.stringify(DEFAULT_FORMULAS));
+}
+
+function getSafeStorage(override) {
+  if (override) return override;
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadFormulas(storage) {
+  const store = getSafeStorage(storage);
+  if (!store) return cloneDefaults();
+  try {
+    const raw = store.getItem(STORAGE_KEY);
+    if (!raw) {
+      const defaults = cloneDefaults();
+      store.setItem(STORAGE_KEY, JSON.stringify(defaults));
+      return defaults;
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return cloneDefaults();
+    return parsed;
+  } catch {
+    return cloneDefaults();
+  }
+}
+
+export function saveFormulas(formulas, storage) {
+  const store = getSafeStorage(storage);
+  if (!store) return;
+  try {
+    store.setItem(STORAGE_KEY, JSON.stringify(formulas));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function upsertFormula(formulas, formula) {
+  const check = validateFormulaDefinition(formula);
+  if (!check.valid) {
+    return { ok: false, errors: check.errors, formulas };
+  }
+  const normalized = {
+    ...formula,
+    id: formula.id || `custom_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    mode: formula.mode === 'unit_pair' ? 'unit_pair' : 'multi',
+  };
+  const idx = formulas.findIndex((f) => f.id === normalized.id);
+  const next = idx >= 0
+    ? formulas.map((f, i) => (i === idx ? normalized : f))
+    : [normalized, ...formulas];
+  return { ok: true, formula: normalized, formulas: next };
+}
+
+export function deleteFormula(formulas, id) {
+  return formulas.filter((f) => f.id !== id);
+}
+
+export function exportFormulasJSON(formulas) {
+  return JSON.stringify(
+    {
+      schema: 'miui-calc-formulas-v1',
+      exportedAt: new Date().toISOString(),
+      formulas,
+    },
+    null,
+    2
+  );
+}
+
+export function importFormulasJSON(jsonText, existingFormulas = []) {
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return { ok: false, error: 'Invalid JSON syntax' };
+  }
+
+  const list = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.formulas) ? parsed.formulas : null;
+  if (!list) {
+    return { ok: false, error: 'JSON must be an array or { formulas: [...] }' };
+  }
+
+  const validItems = [];
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    const check = validateFormulaDefinition(item);
+    if (!check.valid) {
+      return { ok: false, error: `Formula #${i + 1} (${item?.name || 'Unnamed'}): ${check.errors[0]}` };
+    }
+    validItems.push({
+      ...item,
+      id: item.id || `imp_${Date.now()}_${i}`,
+      mode: item.mode === 'unit_pair' ? 'unit_pair' : 'multi',
+    });
+  }
+
+  // Merge by id without destroying existing user formulas unless same id
+  const map = new Map(existingFormulas.map((f) => [f.id, f]));
+  for (const item of validItems) {
+    map.set(item.id, item);
+  }
+  return { ok: true, importedCount: validItems.length, formulas: [...map.values()] };
+}

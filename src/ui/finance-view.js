@@ -1,0 +1,313 @@
+/**
+ * Xiaomi HyperOS / MIUI Finance Tab:
+ *  - Loan / EMI, Mortgage, Investment (SIP & Lump Sum), GST / Tax, Tip & Split Bill.
+ */
+
+import {
+  calculateGST,
+  calculateInvestment,
+  calculateLoan,
+  calculateMortgage,
+  calculateSplitBill,
+} from '../converters/finance-calculators.js';
+import { formatNumber } from '../engine/math-engine.js';
+import { escapeHtml, renderSubViewHeader } from './dom-helpers.js';
+
+const FINANCE_TILES = [
+  { id: 'loan', name: 'Loan / EMI', icon: 'loan' },
+  { id: 'mortgage', name: 'Mortgage', icon: 'home' },
+  { id: 'investment', name: 'Investment', icon: 'invest' },
+  { id: 'gst', name: 'GST / Tax', icon: 'tax' },
+  { id: 'split', name: 'Split & Tip', icon: 'split' },
+];
+
+const FIN_ICONS = {
+  loan: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
+  home: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>',
+  invest: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg>',
+  tax: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg>',
+  split: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>',
+};
+
+export function createFinanceView(container) {
+  const state = {
+    activeTool: null,
+    loan: { principal: '500000', annualRate: '8.5', months: '60' },
+    mortgage: { homePrice: '400000', downPayment: '80000', annualRate: '6.5', years: '30' },
+    investment: { mode: 'sip', amount: '5000', annualReturn: '12', years: '10' },
+    gst: { amount: '1000', ratePct: '18', inclusive: false },
+    split: { billAmount: '120', tipPct: '15', people: '4' },
+  };
+
+  function renderResultHTML(toolId) {
+    try {
+      if (toolId === 'loan') {
+        const r = calculateLoan(state.loan);
+        const principalPct = Math.max(0, 100 - r.interestSharePct);
+        return `
+          <div class="result-hero">
+            <div class="result-hero-label">Monthly EMI</div>
+            <div class="result-hero-value">${formatNumber(r.emi, 2)}</div>
+          </div>
+          <div class="split-bar">
+            <div class="split-bar-fill" style="width:${principalPct}%;"></div>
+            <div class="split-bar-secondary" style="width:${r.interestSharePct}%;"></div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box"><span class="stat-label">Principal</span><span class="stat-value">${formatNumber(r.principal)}</span></div>
+            <div class="stat-box"><span class="stat-label">Total Interest</span><span class="stat-value" style="color:var(--info);">${formatNumber(r.totalInterest)}</span></div>
+            <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Total Payment</span><span class="stat-value">${formatNumber(r.totalPayment)}</span></div>
+          </div>
+        `;
+      }
+      if (toolId === 'mortgage') {
+        const r = calculateMortgage(state.mortgage);
+        const principalPct = Math.max(0, 100 - r.interestSharePct);
+        return `
+          <div class="result-hero">
+            <div class="result-hero-label">Monthly Payment</div>
+            <div class="result-hero-value">${formatNumber(r.emi, 2)}</div>
+          </div>
+          <div class="split-bar">
+            <div class="split-bar-fill" style="width:${principalPct}%;"></div>
+            <div class="split-bar-secondary" style="width:${r.interestSharePct}%;"></div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box"><span class="stat-label">Loan Principal</span><span class="stat-value">${formatNumber(r.loanAmount)}</span></div>
+            <div class="stat-box"><span class="stat-label">Total Interest</span><span class="stat-value" style="color:var(--info);">${formatNumber(r.totalInterest)}</span></div>
+            <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Total Cost (P + I)</span><span class="stat-value">${formatNumber(r.totalPayment)}</span></div>
+          </div>
+        `;
+      }
+      if (toolId === 'investment') {
+        const r = calculateInvestment(state.investment);
+        const invPct = Math.max(0, 100 - r.returnsSharePct);
+        return `
+          <div class="result-hero">
+            <div class="result-hero-label">Future Value</div>
+            <div class="result-hero-value">${formatNumber(r.futureValue)}</div>
+          </div>
+          <div class="split-bar">
+            <div class="split-bar-fill" style="width:${invPct}%;"></div>
+            <div class="split-bar-secondary" style="width:${r.returnsSharePct}%;"></div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box"><span class="stat-label">Invested</span><span class="stat-value">${formatNumber(r.invested)}</span></div>
+            <div class="stat-box"><span class="stat-label">Est. Returns</span><span class="stat-value" style="color:var(--success);">${formatNumber(r.estReturns)}</span></div>
+          </div>
+        `;
+      }
+      if (toolId === 'gst') {
+        const r = calculateGST(state.gst);
+        return `
+          <div class="result-hero">
+            <div class="result-hero-label">${state.gst.inclusive ? 'Net Amount (Pre-Tax)' : 'Total Amount (Incl. Tax)'}</div>
+            <div class="result-hero-value">${formatNumber(state.gst.inclusive ? r.netAmount : r.totalAmount)}</div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box"><span class="stat-label">Tax (${escapeHtml(state.gst.ratePct)}%)</span><span class="stat-value">${formatNumber(r.taxAmount)}</span></div>
+            <div class="stat-box"><span class="stat-label">CGST / SGST (50/50)</span><span class="stat-value">${formatNumber(r.cgst)} each</span></div>
+          </div>
+        `;
+      }
+      if (toolId === 'split') {
+        const r = calculateSplitBill(state.split);
+        return `
+          <div class="result-hero">
+            <div class="result-hero-label">Per Person Total</div>
+            <div class="result-hero-value">${formatNumber(r.perPerson)}</div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box"><span class="stat-label">Total Bill + Tip</span><span class="stat-value">${formatNumber(r.totalAmount)}</span></div>
+            <div class="stat-box"><span class="stat-label">Tip Amount</span><span class="stat-value">${formatNumber(r.tipAmount)}</span></div>
+          </div>
+        `;
+      }
+      return '';
+    } catch (err) {
+      return `<div class="status-banner error">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderTool(toolId) {
+    const meta = FINANCE_TILES.find((t) => t.id === toolId);
+    let formHTML = '';
+
+    if (toolId === 'loan') {
+      formHTML = `
+        <div class="card">
+          <div class="field-row">
+            <label class="field-label">Loan Principal</label>
+            <input class="input" type="number" step="any" data-fin="loan.principal" value="${escapeHtml(state.loan.principal)}" />
+          </div>
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Interest Rate (% / yr)</label>
+              <input class="input" type="number" step="any" data-fin="loan.annualRate" value="${escapeHtml(state.loan.annualRate)}" />
+            </div>
+            <div class="field-row">
+              <label class="field-label">Tenure (Months)</label>
+              <input class="input" type="number" step="1" data-fin="loan.months" value="${escapeHtml(state.loan.months)}" />
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (toolId === 'mortgage') {
+      formHTML = `
+        <div class="card">
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Home Price</label>
+              <input class="input" type="number" step="any" data-fin="mortgage.homePrice" value="${escapeHtml(state.mortgage.homePrice)}" />
+            </div>
+            <div class="field-row">
+              <label class="field-label">Down Payment</label>
+              <input class="input" type="number" step="any" data-fin="mortgage.downPayment" value="${escapeHtml(state.mortgage.downPayment)}" />
+            </div>
+          </div>
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Rate (% / yr)</label>
+              <input class="input" type="number" step="any" data-fin="mortgage.annualRate" value="${escapeHtml(state.mortgage.annualRate)}" />
+            </div>
+            <div class="field-row">
+              <label class="field-label">Term (Years)</label>
+              <input class="input" type="number" step="1" data-fin="mortgage.years" value="${escapeHtml(state.mortgage.years)}" />
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (toolId === 'investment') {
+      formHTML = `
+        <div class="chip-row">
+          <button class="chip ${state.investment.mode === 'sip' ? 'active' : ''}" data-inv-mode="sip">Monthly SIP</button>
+          <button class="chip ${state.investment.mode === 'lumpsum' ? 'active' : ''}" data-inv-mode="lumpsum">One-Time Lump Sum</button>
+        </div>
+        <div class="card">
+          <div class="field-row">
+            <label class="field-label">${state.investment.mode === 'sip' ? 'Monthly Investment' : 'Total Investment'}</label>
+            <input class="input" type="number" step="any" data-fin="investment.amount" value="${escapeHtml(state.investment.amount)}" />
+          </div>
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Expected Return (% / yr)</label>
+              <input class="input" type="number" step="any" data-fin="investment.annualReturn" value="${escapeHtml(state.investment.annualReturn)}" />
+            </div>
+            <div class="field-row">
+              <label class="field-label">Duration (Years)</label>
+              <input class="input" type="number" step="any" data-fin="investment.years" value="${escapeHtml(state.investment.years)}" />
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (toolId === 'gst') {
+      const presets = ['5', '12', '18', '28'];
+      formHTML = `
+        <div class="chip-row">
+          <button class="chip ${!state.gst.inclusive ? 'active' : ''}" data-gst-inc="false">Add Tax (+GST)</button>
+          <button class="chip ${state.gst.inclusive ? 'active' : ''}" data-gst-inc="true">Extract Tax (Incl.)</button>
+        </div>
+        <div class="card">
+          <div class="field-row">
+            <label class="field-label">Amount</label>
+            <input class="input" type="number" step="any" data-fin="gst.amount" value="${escapeHtml(state.gst.amount)}" />
+          </div>
+          <div class="field-row">
+            <label class="field-label">Tax Rate (%)</label>
+            <div class="chip-row" style="margin-bottom:4px;">
+              ${presets.map((p) => `<button class="chip ${String(state.gst.ratePct) === p ? 'active' : ''}" data-gst-rate="${p}">${p}%</button>`).join('')}
+            </div>
+            <input class="input" type="number" step="any" data-fin="gst.ratePct" value="${escapeHtml(state.gst.ratePct)}" />
+          </div>
+        </div>
+      `;
+    } else if (toolId === 'split') {
+      formHTML = `
+        <div class="card">
+          <div class="field-row">
+            <label class="field-label">Bill Amount</label>
+            <input class="input" type="number" step="any" data-fin="split.billAmount" value="${escapeHtml(state.split.billAmount)}" />
+          </div>
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Tip (%)</label>
+              <input class="input" type="number" step="any" data-fin="split.tipPct" value="${escapeHtml(state.split.tipPct)}" />
+            </div>
+            <div class="field-row">
+              <label class="field-label">People</label>
+              <input class="input" type="number" step="1" min="1" data-fin="split.people" value="${escapeHtml(state.split.people)}" />
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    container.innerHTML = `
+      <div class="subview">
+        ${renderSubViewHeader({ title: meta.name, backAction: 'back-grid' })}
+        <div class="subview-body">
+          ${formHTML}
+          <div id="finResultBox" style="display:flex;flex-direction:column;gap:10px;">
+            ${renderResultHTML(toolId)}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function render() {
+    if (!state.activeTool) {
+      const tiles = FINANCE_TILES.map(
+        (t) => `
+        <button class="tile-btn" data-open-fin="${t.id}">
+          <div class="tile-icon">${FIN_ICONS[t.icon]}</div>
+          <span class="tile-name">${escapeHtml(t.name)}</span>
+        </button>
+      `
+      ).join('');
+      container.innerHTML = `
+        <div class="scroll-view">
+          <div class="section-label">Finance & Billing</div>
+          <div class="converter-grid">${tiles}</div>
+        </div>
+      `;
+      return;
+    }
+    renderTool(state.activeTool);
+  }
+
+  container.addEventListener('click', (e) => {
+    const target = e.target.closest('[data-open-fin], [data-action], [data-inv-mode], [data-gst-inc], [data-gst-rate]');
+    if (!target) return;
+
+    if (target.dataset.openFin) {
+      state.activeTool = target.dataset.openFin;
+      render();
+    } else if (target.dataset.action === 'back-grid') {
+      state.activeTool = null;
+      render();
+    } else if (target.dataset.invMode) {
+      state.investment.mode = target.dataset.invMode;
+      render();
+    } else if (target.dataset.gstInc !== undefined) {
+      state.gst.inclusive = target.dataset.gstInc === 'true';
+      render();
+    } else if (target.dataset.gstRate) {
+      state.gst.ratePct = target.dataset.gstRate;
+      render();
+    }
+  });
+
+  container.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.dataset.fin) {
+      const [group, field] = el.dataset.fin.split('.');
+      state[group][field] = el.value;
+      const box = container.querySelector('#finResultBox');
+      if (box) box.innerHTML = renderResultHTML(state.activeTool);
+    }
+  });
+
+  render();
+  return { render };
+}

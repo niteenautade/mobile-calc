@@ -1,0 +1,204 @@
+import { evaluateExpression, evaluateLivePreview, formatNumber } from '../src/engine/math-engine.js';
+import { evaluateMultiFormula, evaluateUnitPair, validateFormulaDefinition } from '../src/engine/formula-engine.js';
+import { convertNumeralBase, convertUnitValue } from '../src/converters/unit-definitions.js';
+import { DEFAULT_USD_RATES, convertCurrency } from '../src/converters/currency.js';
+import {
+  calculateAge,
+  calculateBMI,
+  calculateDateDiff,
+  calculateDiscount,
+  calculatePercentage,
+} from '../src/converters/life-calculators.js';
+import {
+  calculateGST,
+  calculateInvestment,
+  calculateLoan,
+  calculateMortgage,
+  calculateSplitBill,
+} from '../src/converters/finance-calculators.js';
+import {
+  DEFAULT_FORMULAS,
+  deleteFormula,
+  exportFormulasJSON,
+  importFormulasJSON,
+  loadFormulas,
+  upsertFormula,
+} from '../src/formulas/custom-store.js';
+
+let passed = 0;
+let failed = 0;
+
+function assertEqual(actual, expected, label) {
+  if (actual !== expected) {
+    failed++;
+    print(`FAIL: ${label}\n  expected: ${JSON.stringify(expected)}\n  actual:   ${JSON.stringify(actual)}`);
+  } else {
+    passed++;
+  }
+}
+
+function assertApprox(actual, expected, eps, label) {
+  if (typeof actual !== 'number' || Number.isNaN(actual) || Math.abs(actual - expected) > eps) {
+    failed++;
+    print(`FAIL: ${label}\n  expected: ~${expected} (±${eps})\n  actual:   ${actual}`);
+  } else {
+    passed++;
+  }
+}
+
+function assertThrows(fn, expectedSubstr, label) {
+  let threw = false;
+  try {
+    fn();
+  } catch (err) {
+    threw = true;
+    if (expectedSubstr && !String(err.message).includes(expectedSubstr)) {
+      failed++;
+      print(`FAIL: ${label}\n  expected error containing "${expectedSubstr}", got "${err.message}"`);
+      return;
+    }
+    passed++;
+  }
+  if (!threw) {
+    failed++;
+    print(`FAIL: ${label}\n  expected function to throw`);
+  }
+}
+
+// 1. Math Engine Tests
+assertEqual(evaluateExpression('2 + 3 × 4').value, 14, 'operator precedence');
+assertEqual(evaluateExpression('(2 + 3) × 4').value, 20, 'parentheses');
+assertEqual(evaluateExpression('2^3^2').value, 512, 'right-associative power');
+assertEqual(evaluateExpression('2^-2').value, 0.25, 'negative exponent');
+assertEqual(evaluateExpression('0.1 + 0.2').value, 0.3, 'IEEE-754 float cleanup');
+assertEqual(evaluateExpression('2(3+4)').value, 14, 'implicit multiplication with parens');
+assertApprox(evaluateExpression('2π').value, Math.PI * 2, 1e-10, 'implicit multiplication with pi');
+assertEqual(evaluateExpression('5!').value, 120, 'factorial 5!');
+assertEqual(evaluateExpression('0!').value, 1, 'factorial 0!');
+
+// MIUI Percent Tests
+assertEqual(evaluateExpression('50%').value, 0.5, 'standalone percent');
+assertEqual(evaluateExpression('100 + 10%').value, 110, 'MIUI add percent');
+assertEqual(evaluateExpression('100 − 20%').value, 80, 'MIUI subtract percent');
+assertEqual(evaluateExpression('200 × 15%').value, 30, 'MIUI multiply percent');
+assertEqual(evaluateExpression('200 ÷ 50%').value, 400, 'MIUI divide percent');
+assertEqual(evaluateExpression('100 + 10% + 5%').value, 115.5, 'MIUI chained percents');
+
+// Scientific Trig & Logs
+assertApprox(evaluateExpression('sin(30)', { angleMode: 'deg' }).value, 0.5, 1e-10, 'sin(30 deg)');
+assertEqual(evaluateExpression('sin(180)', { angleMode: 'deg' }).value, 0, 'sin(180 deg) -> 0');
+assertApprox(evaluateExpression('asin(0.5)', { angleMode: 'deg' }).value, 30, 1e-10, 'asin(0.5 deg)');
+assertApprox(evaluateExpression('sin(π÷6)', { angleMode: 'rad' }).value, 0.5, 1e-10, 'sin(pi/6 rad)');
+assertEqual(evaluateExpression('lg(1000)').value, 3, 'lg(1000)');
+assertEqual(evaluateExpression('ln(e)').value, 1, 'ln(e)');
+assertEqual(evaluateExpression('2sin(30)', { angleMode: 'deg' }).value, 1, 'implicit mult before function');
+assertEqual(evaluateLivePreview('12 + 3 +').value, 15, 'live preview strips trailing operator');
+
+// Math Error & Security Tests
+assertThrows(() => evaluateExpression('5 ÷ 0'), "Can't divide by 0", 'division by zero');
+assertThrows(() => evaluateExpression('tan(90)', { angleMode: 'deg' }), 'Domain error', 'tan(90 deg) domain error');
+assertThrows(() => evaluateExpression('√(-4)'), 'Domain error', 'sqrt(-4) domain error');
+assertThrows(() => evaluateExpression('(-1)!'), 'Domain error', 'negative factorial');
+assertThrows(() => evaluateExpression('(() => 1)()'), null, 'reject JS arrow function injection');
+assertThrows(() => evaluateExpression('globalThis'), 'Unknown variable', 'reject global object access');
+
+// 2. Programmable Formula Engine & Store Tests
+const ohms = DEFAULT_FORMULAS[0];
+const ohmsOut = evaluateMultiFormula(ohms, { I: 3, R: 10 });
+assertEqual(ohmsOut.ok, true, "Ohm's Law evaluates");
+assertEqual(ohmsOut.results[0].value, 30, "Ohm's Law V = 30");
+assertEqual(ohmsOut.results[1].value, 90, "Ohm's Law chained P = 90");
+
+const fuel = DEFAULT_FORMULAS[2];
+const mpg = evaluateUnitPair(fuel, 'AtoB', 10);
+assertApprox(mpg.value, 23.521458, 1e-6, '2-way unit pair A->B');
+const kmL = evaluateUnitPair(fuel, 'BtoA', mpg.value);
+assertApprox(kmL.value, 10, 1e-6, '2-way unit pair round-trip B->A');
+
+assertEqual(
+  validateFormulaDefinition({
+    mode: 'multi',
+    name: 'Bad Var',
+    inputs: [{ key: 'sin', label: 'Sin' }],
+    outputs: [{ label: 'Out', expr: 'sin * 2' }],
+  }).valid,
+  false,
+  'reject reserved function name as variable'
+);
+
+assertEqual(
+  validateFormulaDefinition({
+    mode: 'multi',
+    name: 'Missing Var',
+    inputs: [{ key: 'a', label: 'A' }],
+    outputs: [{ label: 'Out', expr: 'a + b' }],
+  }).valid,
+  false,
+  'reject undefined variable in formula'
+);
+
+// Store CRUD + JSON import/export with mock storage
+const memStore = new Map();
+const mockStorage = {
+  getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+  setItem: (k, v) => memStore.set(k, v),
+};
+let formulas = loadFormulas(mockStorage);
+assertEqual(formulas.length, DEFAULT_FORMULAS.length, 'load default formulas');
+const added = upsertFormula(formulas, {
+  mode: 'multi',
+  name: 'Kinetic Energy',
+  inputs: [
+    { key: 'm', label: 'Mass', defaultValue: 2 },
+    { key: 'v', label: 'Velocity', defaultValue: 3 },
+  ],
+  outputs: [{ key: 'KE', label: 'Energy', expr: '0.5 * m * v^2' }],
+});
+assertEqual(added.ok, true, 'add valid custom formula');
+assertEqual(evaluateMultiFormula(added.formula, { m: 4, v: 5 }).results[0].value, 50, 'evaluate added formula');
+const jsonExport = exportFormulasJSON(added.formulas);
+const imported = importFormulasJSON(jsonExport, []);
+assertEqual(imported.ok, true, 're-import exported JSON');
+assertEqual(imported.importedCount, added.formulas.length, 'imported count matches');
+assertEqual(importFormulasJSON('{bad json', formulas).ok, false, 'reject invalid JSON import');
+assertEqual(deleteFormula(added.formulas, added.formula.id).length, formulas.length, 'delete custom formula');
+
+// 3. Unit & Numeral Converters
+assertApprox(convertUnitValue('length', 'km', 'm', 2.5), 2500, 1e-9, '2.5 km -> m');
+assertApprox(convertUnitValue('temperature', 'C', 'F', 0), 32, 1e-9, '0 C -> 32 F');
+assertApprox(convertUnitValue('temperature', 'C', 'F', -40), -40, 1e-9, '-40 C -> -40 F');
+assertApprox(convertUnitValue('temperature', 'C', 'K', 100), 373.15, 1e-9, '100 C -> 373.15 K');
+assertEqual(convertUnitValue('data', 'GB', 'MB', 2), 2048, '2 GB -> 2048 MB');
+assertEqual(convertNumeralBase('255', 10, 16), 'FF', 'DEC 255 -> HEX FF');
+assertEqual(convertNumeralBase('FF', 16, 2), '11111111', 'HEX FF -> BIN 11111111');
+assertEqual(convertNumeralBase('377', 8, 10), '255', 'OCT 377 -> DEC 255');
+assertThrows(() => convertNumeralBase('102', 2, 10), 'Invalid digit', 'reject invalid binary digit');
+
+// 4. Currency, Life & Finance
+assertApprox(convertCurrency(100, 'USD', 'INR', DEFAULT_USD_RATES), 8450, 1e-6, 'USD -> INR offline rate');
+assertApprox(calculateBMI({ weightKg: 70, heightCm: 175 }).bmi, 22.8571428571, 1e-4, 'BMI calculation');
+assertEqual(calculateBMI({ weightKg: 70, heightCm: 175 }).category, 'Normal', 'BMI category');
+assertEqual(calculateDateDiff('2026-01-01', '2026-01-31').totalDays, 30, 'date difference days');
+assertEqual(calculateAge('2000-02-29', '2026-02-28').years, 25, 'age before leap-day anniversary');
+assertEqual(calculateDiscount({ price: 1000, discountPct: 20, taxPct: 10 }).finalPrice, 880, 'discount + tax');
+assertEqual(calculatePercentage('percentOf', 15, 200).value, 30, '15% of 200');
+assertEqual(calculatePercentage('whatPercent', 50, 200).value, 25, '50 is 25% of 200');
+assertEqual(calculatePercentage('percentChange', 100, 125).value, 25, '100 -> 125 is +25%');
+
+const loan = calculateLoan({ principal: 100000, annualRate: 12, months: 12 });
+assertApprox(loan.emi, 8884.878868, 1e-3, 'loan EMI');
+const mort = calculateMortgage({ homePrice: 500000, downPayment: 100000, annualRate: 6, years: 30 });
+assertEqual(mort.loanAmount, 400000, 'mortgage loan principal');
+const sip = calculateInvestment({ mode: 'sip', amount: 1000, annualReturn: 12, years: 1 });
+assertApprox(sip.invested, 12000, 1e-6, 'SIP invested');
+assertApprox(sip.futureValue, 12809.328, 1e-2, 'SIP future value');
+const gstInc = calculateGST({ amount: 1180, ratePct: 18, inclusive: true });
+assertApprox(gstInc.netAmount, 1000, 1e-6, 'GST inclusive extraction');
+const split = calculateSplitBill({ billAmount: 100, tipPct: 20, people: 4 });
+assertEqual(split.perPerson, 30, 'split bill per person');
+assertEqual(formatNumber(1234567.89), '1,234,567.89', 'number formatting with commas');
+
+print(`Tests completed: ${passed} passed, ${failed} failed`);
+if (failed > 0) {
+  throw new Error(`${failed} test(s) failed`);
+}
