@@ -273,6 +273,7 @@ export function createFinanceView(container) {
           <div class="field-row">
             <label class="field-label">Monthly Withdrawal</label>
             <input class="input" type="number" step="any" data-fin="swp.monthlyWithdrawal" value="${escapeHtml(state.swp.monthlyWithdrawal)}" />
+            <div id="swpWithdrawalWords" class="stat-label" style="min-height:15px;color:var(--text-secondary);">${escapeHtml(numberToIndianWords(state.swp.monthlyWithdrawal))}</div>
           </div>
           <div class="field-row-inline">
             <div class="field-row">
@@ -414,8 +415,10 @@ export function createFinanceView(container) {
     if (group === 'sip' && field === 'stepUpType') {
       const lbl = container.querySelector('#sipStepUpLabel');
       if (lbl) lbl.textContent = `Annual Step-Up (${el.value === 'amount' ? 'Amt' : '%'})`;
-    } else if (group === 'swp' && field === 'principal') {
-      const wordsEl = container.querySelector('#swpPrincipalWords');
+    } else if (group === 'swp') {
+      const wordsMap = { principal: '#swpPrincipalWords', monthlyWithdrawal: '#swpWithdrawalWords' };
+      const wordsSelector = wordsMap[field];
+      const wordsEl = wordsSelector ? container.querySelector(wordsSelector) : null;
       if (wordsEl) wordsEl.textContent = numberToIndianWords(el.value);
     }
     const box = container.querySelector('#finResultBox');
