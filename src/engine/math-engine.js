@@ -442,6 +442,12 @@ export function cleanFloat(num) {
   return Number(num.toPrecision(12));
 }
 
+function addCommas(numStr) {
+  const [intPart, decPart] = numStr.split('.');
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
+}
+
 export function formatNumber(num, maxDigits = 12) {
   if (!Number.isFinite(num)) return 'Error';
   const cleaned = cleanFloat(num);
@@ -451,9 +457,19 @@ export function formatNumber(num, maxDigits = 12) {
     return cleaned.toExponential(6).replace(/\.?0+e/, 'e');
   }
   const str = Number(cleaned.toPrecision(maxDigits)).toString();
-  const [intPart, decPart] = str.split('.');
-  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
+  return addCommas(str);
+}
+
+export function formatMaxDecimals(num, maxDecimals = 2) {
+  if (!Number.isFinite(num)) return 'Error';
+  const cleaned = cleanFloat(num);
+  if (Math.abs(cleaned) >= 1e12) {
+    return formatNumber(cleaned);
+  }
+  const factor = Math.pow(10, maxDecimals);
+  const rounded = Math.round((cleaned + Math.sign(cleaned) * 1e-12) * factor) / factor;
+  if (rounded === 0) return '0';
+  return addCommas(rounded.toString());
 }
 
 export function evaluateExpression(rawInput, options = {}) {

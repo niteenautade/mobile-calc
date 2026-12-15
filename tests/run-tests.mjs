@@ -1,4 +1,4 @@
-import { evaluateExpression, evaluateLivePreview, formatNumber } from '../src/engine/math-engine.js';
+import { evaluateExpression, evaluateLivePreview, formatMaxDecimals, formatNumber } from '../src/engine/math-engine.js';
 import { evaluateMultiFormula, evaluateUnitPair, validateFormulaDefinition } from '../src/engine/formula-engine.js';
 import { convertNumeralBase, convertUnitValue } from '../src/converters/unit-definitions.js';
 import { DEFAULT_USD_RATES, convertCurrency } from '../src/converters/currency.js';
@@ -197,6 +197,9 @@ assertApprox(sip.futureValue, 12809.328, 1e-2, 'SIP future value');
 const sipStepUp = calculateSIP({ monthlyAmount: 1000, annualReturn: 12, years: 2, stepUpPct: 10 });
 assertEqual(sipStepUp.invested, 25200, 'Step-up SIP 2yr invested');
 assertEqual(sipStepUp.futureValue > 25200, true, 'Step-up SIP earns positive returns');
+const sipWithLumpSum = calculateSIP({ monthlyAmount: 1000, initialLumpSum: 50000, annualReturn: 12, years: 1 });
+assertEqual(sipWithLumpSum.invested, 62000, 'SIP + Initial Lump Sum invested');
+assertApprox(sipWithLumpSum.futureValue, 50000 * Math.pow(1.01, 12) + 12809.328, 1e-1, 'SIP + Initial Lump Sum future value');
 const swpSustained = calculateSWP({ principal: 1000000, monthlyWithdrawal: 5000, annualReturn: 12, years: 5 });
 assertEqual(swpSustained.depletedAfterMonths, null, 'SWP corpus sustains 5 years');
 assertApprox(swpSustained.totalWithdrawn, 300000, 1e-6, 'SWP total withdrawn');
@@ -210,6 +213,10 @@ assertApprox(gstInc.netAmount, 1000, 1e-6, 'GST inclusive extraction');
 const split = calculateSplitBill({ billAmount: 100, tipPct: 20, people: 4 });
 assertEqual(split.perPerson, 30, 'split bill per person');
 assertEqual(formatNumber(1234567.89), '1,234,567.89', 'number formatting with commas');
+assertEqual(formatMaxDecimals(8884.878868, 2), '8,884.88', 'finance format rounds up to 2 decimals');
+assertEqual(formatMaxDecimals(1000, 2), '1,000', 'finance format strips trailing zeros');
+assertEqual(formatMaxDecimals(12.5001, 2), '12.5', 'finance format keeps 1 decimal when second is zero');
+assertEqual(formatMaxDecimals(0.004, 2), '0', 'finance format rounds tiny values to 0');
 
 print(`Tests completed: ${passed} passed, ${failed} failed`);
 if (failed > 0) {

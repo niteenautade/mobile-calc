@@ -85,26 +85,33 @@ export function calculateInvestment({ mode, amount, annualReturn, years }) {
   };
 }
 
-export function calculateSIP({ monthlyAmount, annualReturn, years, stepUpPct = 0 }) {
-  const stepUp = Number(stepUpPct);
-  if (!Number.isFinite(stepUp) || stepUp < 0) {
-    throw new Error('Annual step-up % must be non-negative');
-  }
-  if (stepUp === 0) {
-    return calculateInvestment({ mode: 'sip', amount: monthlyAmount, annualReturn, years });
-  }
-
+export function calculateSIP({ monthlyAmount, annualReturn, years, stepUpPct = 0, initialLumpSum = 0 }) {
+  const initial = Number(initialLumpSum);
   const baseMonthly = Number(monthlyAmount);
   const rAnnual = Number(annualReturn);
   const yrs = Number(years);
-  if (!Number.isFinite(baseMonthly) || baseMonthly <= 0 || !Number.isFinite(rAnnual) || rAnnual < 0 || !Number.isFinite(yrs) || yrs <= 0) {
-    throw new Error('Enter positive monthly SIP, duration, and non-negative return %');
+  const stepUp = Number(stepUpPct);
+
+  if (
+    !Number.isFinite(initial) ||
+    initial < 0 ||
+    !Number.isFinite(baseMonthly) ||
+    baseMonthly < 0 ||
+    (initial === 0 && baseMonthly === 0) ||
+    !Number.isFinite(rAnnual) ||
+    rAnnual < 0 ||
+    !Number.isFinite(yrs) ||
+    yrs <= 0 ||
+    !Number.isFinite(stepUp) ||
+    stepUp < 0
+  ) {
+    throw new Error('Enter valid lump sum / monthly SIP, duration, and non-negative return & step-up %');
   }
 
   const months = Math.round(yrs * 12);
   const rMonthly = rAnnual / 12 / 100;
-  let invested = 0;
-  let futureValue = 0;
+  let invested = initial;
+  let futureValue = initial;
 
   for (let m = 0; m < months; m++) {
     const yearIndex = Math.floor(m / 12);

@@ -12,7 +12,7 @@ import {
   calculateSplitBill,
   calculateSWP,
 } from '../converters/finance-calculators.js';
-import { formatNumber } from '../engine/math-engine.js';
+import { formatMaxDecimals as fmt } from '../engine/math-engine.js';
 import { escapeHtml, renderSubViewHeader } from './dom-helpers.js';
 
 const FINANCE_TILES = [
@@ -40,7 +40,7 @@ export function createFinanceView(container) {
     activeTool: null,
     loan: { principal: '500000', annualRate: '8.5', months: '60' },
     mortgage: { homePrice: '400000', downPayment: '80000', annualRate: '6.5', years: '30' },
-    sip: { monthlyAmount: '5000', annualReturn: '12', years: '10', stepUpPct: '0' },
+    sip: { monthlyAmount: '5000', initialLumpSum: '0', annualReturn: '12', years: '10', stepUpPct: '0' },
     swp: { principal: '1000000', monthlyWithdrawal: '8000', annualReturn: '8', years: '10' },
     investment: { mode: 'sip', amount: '5000', annualReturn: '12', years: '10' },
     gst: { amount: '1000', ratePct: '18', inclusive: false },
@@ -55,16 +55,16 @@ export function createFinanceView(container) {
         return `
           <div class="result-hero">
             <div class="result-hero-label">Monthly EMI</div>
-            <div class="result-hero-value">${formatNumber(r.emi, 2)}</div>
+            <div class="result-hero-value">${fmt(r.emi)}</div>
           </div>
           <div class="split-bar">
             <div class="split-bar-fill" style="width:${principalPct}%;"></div>
             <div class="split-bar-secondary" style="width:${r.interestSharePct}%;"></div>
           </div>
           <div class="stat-grid">
-            <div class="stat-box"><span class="stat-label">Principal</span><span class="stat-value">${formatNumber(r.principal)}</span></div>
-            <div class="stat-box"><span class="stat-label">Total Interest</span><span class="stat-value" style="color:var(--info);">${formatNumber(r.totalInterest)}</span></div>
-            <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Total Payment</span><span class="stat-value">${formatNumber(r.totalPayment)}</span></div>
+            <div class="stat-box"><span class="stat-label">Principal</span><span class="stat-value">${fmt(r.principal)}</span></div>
+            <div class="stat-box"><span class="stat-label">Total Interest</span><span class="stat-value" style="color:var(--info);">${fmt(r.totalInterest)}</span></div>
+            <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Total Payment</span><span class="stat-value">${fmt(r.totalPayment)}</span></div>
           </div>
         `;
       }
@@ -74,16 +74,16 @@ export function createFinanceView(container) {
         return `
           <div class="result-hero">
             <div class="result-hero-label">Monthly Payment</div>
-            <div class="result-hero-value">${formatNumber(r.emi, 2)}</div>
+            <div class="result-hero-value">${fmt(r.emi)}</div>
           </div>
           <div class="split-bar">
             <div class="split-bar-fill" style="width:${principalPct}%;"></div>
             <div class="split-bar-secondary" style="width:${r.interestSharePct}%;"></div>
           </div>
           <div class="stat-grid">
-            <div class="stat-box"><span class="stat-label">Loan Principal</span><span class="stat-value">${formatNumber(r.loanAmount)}</span></div>
-            <div class="stat-box"><span class="stat-label">Total Interest</span><span class="stat-value" style="color:var(--info);">${formatNumber(r.totalInterest)}</span></div>
-            <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Total Cost (P + I)</span><span class="stat-value">${formatNumber(r.totalPayment)}</span></div>
+            <div class="stat-box"><span class="stat-label">Loan Principal</span><span class="stat-value">${fmt(r.loanAmount)}</span></div>
+            <div class="stat-box"><span class="stat-label">Total Interest</span><span class="stat-value" style="color:var(--info);">${fmt(r.totalInterest)}</span></div>
+            <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Total Cost (P + I)</span><span class="stat-value">${fmt(r.totalPayment)}</span></div>
           </div>
         `;
       }
@@ -93,15 +93,15 @@ export function createFinanceView(container) {
         return `
           <div class="result-hero">
             <div class="result-hero-label">Total SIP Value</div>
-            <div class="result-hero-value">${formatNumber(r.futureValue)}</div>
+            <div class="result-hero-value">${fmt(r.futureValue)}</div>
           </div>
           <div class="split-bar">
             <div class="split-bar-fill" style="width:${invPct}%;"></div>
             <div class="split-bar-secondary" style="width:${r.returnsSharePct}%;"></div>
           </div>
           <div class="stat-grid">
-            <div class="stat-box"><span class="stat-label">Invested Amount</span><span class="stat-value">${formatNumber(r.invested)}</span></div>
-            <div class="stat-box"><span class="stat-label">Est. Returns</span><span class="stat-value" style="color:var(--success);">${formatNumber(r.estReturns)}</span></div>
+            <div class="stat-box"><span class="stat-label">Invested Amount</span><span class="stat-value">${fmt(r.invested)}</span></div>
+            <div class="stat-box"><span class="stat-label">Est. Returns</span><span class="stat-value" style="color:var(--success);">${fmt(r.estReturns)}</span></div>
           </div>
         `;
       }
@@ -113,15 +113,15 @@ export function createFinanceView(container) {
         return `
           <div class="result-hero">
             <div class="result-hero-label">Final Remaining Value</div>
-            <div class="result-hero-value">${formatNumber(r.finalValue)}</div>
+            <div class="result-hero-value">${fmt(r.finalValue)}</div>
           </div>
           <div class="status-banner ${r.depletedAfterMonths ? 'error' : 'success'}">
             <span>${escapeHtml(depletedText)}</span>
           </div>
           <div class="stat-grid">
-            <div class="stat-box"><span class="stat-label">Total Investment</span><span class="stat-value">${formatNumber(r.principal)}</span></div>
-            <div class="stat-box"><span class="stat-label">Total Withdrawn</span><span class="stat-value">${formatNumber(r.totalWithdrawn)}</span></div>
-            <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Net Return Earned</span><span class="stat-value" style="color:var(--success);">${formatNumber(r.totalGain)}</span></div>
+            <div class="stat-box"><span class="stat-label">Total Investment</span><span class="stat-value">${fmt(r.principal)}</span></div>
+            <div class="stat-box"><span class="stat-label">Total Withdrawn</span><span class="stat-value">${fmt(r.totalWithdrawn)}</span></div>
+            <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Net Return Earned</span><span class="stat-value" style="color:var(--success);">${fmt(r.totalGain)}</span></div>
           </div>
         `;
       }
@@ -131,15 +131,15 @@ export function createFinanceView(container) {
         return `
           <div class="result-hero">
             <div class="result-hero-label">Future Value</div>
-            <div class="result-hero-value">${formatNumber(r.futureValue)}</div>
+            <div class="result-hero-value">${fmt(r.futureValue)}</div>
           </div>
           <div class="split-bar">
             <div class="split-bar-fill" style="width:${invPct}%;"></div>
             <div class="split-bar-secondary" style="width:${r.returnsSharePct}%;"></div>
           </div>
           <div class="stat-grid">
-            <div class="stat-box"><span class="stat-label">Invested</span><span class="stat-value">${formatNumber(r.invested)}</span></div>
-            <div class="stat-box"><span class="stat-label">Est. Returns</span><span class="stat-value" style="color:var(--success);">${formatNumber(r.estReturns)}</span></div>
+            <div class="stat-box"><span class="stat-label">Invested</span><span class="stat-value">${fmt(r.invested)}</span></div>
+            <div class="stat-box"><span class="stat-label">Est. Returns</span><span class="stat-value" style="color:var(--success);">${fmt(r.estReturns)}</span></div>
           </div>
         `;
       }
@@ -148,11 +148,11 @@ export function createFinanceView(container) {
         return `
           <div class="result-hero">
             <div class="result-hero-label">${state.gst.inclusive ? 'Net Amount (Pre-Tax)' : 'Total Amount (Incl. Tax)'}</div>
-            <div class="result-hero-value">${formatNumber(state.gst.inclusive ? r.netAmount : r.totalAmount)}</div>
+            <div class="result-hero-value">${fmt(state.gst.inclusive ? r.netAmount : r.totalAmount)}</div>
           </div>
           <div class="stat-grid">
-            <div class="stat-box"><span class="stat-label">Tax (${escapeHtml(state.gst.ratePct)}%)</span><span class="stat-value">${formatNumber(r.taxAmount)}</span></div>
-            <div class="stat-box"><span class="stat-label">CGST / SGST (50/50)</span><span class="stat-value">${formatNumber(r.cgst)} each</span></div>
+            <div class="stat-box"><span class="stat-label">Tax (${escapeHtml(state.gst.ratePct)}%)</span><span class="stat-value">${fmt(r.taxAmount)}</span></div>
+            <div class="stat-box"><span class="stat-label">CGST / SGST (50/50)</span><span class="stat-value">${fmt(r.cgst)} each</span></div>
           </div>
         `;
       }
@@ -161,11 +161,11 @@ export function createFinanceView(container) {
         return `
           <div class="result-hero">
             <div class="result-hero-label">Per Person Total</div>
-            <div class="result-hero-value">${formatNumber(r.perPerson)}</div>
+            <div class="result-hero-value">${fmt(r.perPerson)}</div>
           </div>
           <div class="stat-grid">
-            <div class="stat-box"><span class="stat-label">Total Bill + Tip</span><span class="stat-value">${formatNumber(r.totalAmount)}</span></div>
-            <div class="stat-box"><span class="stat-label">Tip Amount</span><span class="stat-value">${formatNumber(r.tipAmount)}</span></div>
+            <div class="stat-box"><span class="stat-label">Total Bill + Tip</span><span class="stat-value">${fmt(r.totalAmount)}</span></div>
+            <div class="stat-box"><span class="stat-label">Tip Amount</span><span class="stat-value">${fmt(r.tipAmount)}</span></div>
           </div>
         `;
       }
@@ -226,9 +226,15 @@ export function createFinanceView(container) {
     } else if (toolId === 'sip') {
       formHTML = `
         <div class="card">
-          <div class="field-row">
-            <label class="field-label">Monthly SIP Amount</label>
-            <input class="input" type="number" step="any" data-fin="sip.monthlyAmount" value="${escapeHtml(state.sip.monthlyAmount)}" />
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Monthly SIP</label>
+              <input class="input" type="number" step="any" data-fin="sip.monthlyAmount" value="${escapeHtml(state.sip.monthlyAmount)}" />
+            </div>
+            <div class="field-row">
+              <label class="field-label">Initial Lump Sum</label>
+              <input class="input" type="number" step="any" data-fin="sip.initialLumpSum" value="${escapeHtml(state.sip.initialLumpSum)}" />
+            </div>
           </div>
           <div class="field-row-inline">
             <div class="field-row">
