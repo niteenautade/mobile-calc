@@ -41,7 +41,7 @@ export function createFinanceView(container) {
     loan: { principal: '500000', annualRate: '8.5', months: '60' },
     mortgage: { homePrice: '400000', downPayment: '80000', annualRate: '6.5', years: '30' },
     sip: { monthlyAmount: '5000', initialLumpSum: '0', annualReturn: '12', years: '10', stepUpValue: '0', stepUpType: 'percent' },
-    swp: { principal: '10000000', monthlyWithdrawal: '50000', annualReturn: '12', years: '50', compounding: 'cagr' },
+    swp: { principal: '10000000', monthlyWithdrawal: '50000', annualReturn: '12', years: '50' },
     investment: { mode: 'sip', amount: '5000', annualReturn: '12', years: '10' },
     gst: { amount: '1000', ratePct: '18', inclusive: false },
     split: { billAmount: '120', tipPct: '15', people: '4' },
@@ -266,10 +266,6 @@ export function createFinanceView(container) {
       `;
     } else if (toolId === 'swp') {
       formHTML = `
-        <div class="chip-row">
-          <button class="chip ${state.swp.compounding === 'cagr' ? 'active' : ''}" data-swp-comp="cagr">Effective CAGR (p.a.)</button>
-          <button class="chip ${state.swp.compounding === 'nominal' ? 'active' : ''}" data-swp-comp="nominal">Monthly (r/12)</button>
-        </div>
         <div class="card">
           <div class="field-row">
             <label class="field-label">Total Investment</label>
@@ -393,7 +389,7 @@ export function createFinanceView(container) {
   }
 
   container.addEventListener('click', (e) => {
-    const target = e.target.closest('[data-open-fin], [data-action], [data-inv-mode], [data-gst-inc], [data-gst-rate], [data-swp-comp]');
+    const target = e.target.closest('[data-open-fin], [data-action], [data-inv-mode], [data-gst-inc], [data-gst-rate]');
     if (!target) return;
 
     if (target.dataset.openFin) {
@@ -404,9 +400,6 @@ export function createFinanceView(container) {
       render();
     } else if (target.dataset.invMode) {
       state.investment.mode = target.dataset.invMode;
-      render();
-    } else if (target.dataset.swpComp) {
-      state.swp.compounding = target.dataset.swpComp;
       render();
     } else if (target.dataset.gstInc !== undefined) {
       state.gst.inclusive = target.dataset.gstInc === 'true';
