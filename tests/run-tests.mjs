@@ -7,8 +7,11 @@ import {
   calculateBMI,
   calculateDateDiff,
   calculateDiscount,
+  calculateIndianBrokerage,
   calculatePercentage,
+  calculatePositionSize,
   calculateStockAverage,
+  solveTargetAverage,
 } from '../src/converters/life-calculators.js';
 import { loadPinnedIds, partitionPinnedTiles, togglePinnedId } from '../src/ui/dom-helpers.js';
 import {
@@ -218,6 +221,51 @@ assertThrows(
   'positive quantity',
   'stock avg rejects zero quantity'
 );
+const targetSolve = solveTargetAverage({
+  totalShares: 100,
+  totalInvested: 18375,
+  targetAverage: 165,
+  marketPrice: 140,
+});
+assertEqual(targetSolve.wholeShares, 75, 'target average solver buys 75 shares');
+assertEqual(targetSolve.resultingAverage, 165, 'target average solver achieves 165 average');
+assertThrows(
+  () => solveTargetAverage({ totalShares: 100, totalInvested: 20000, targetAverage: 165, marketPrice: 170 }),
+  'lower than target average',
+  'target average solver rejects market price >= target when averaging down'
+);
+
+const posLong = calculatePositionSize({ capital: 100000, riskPct: 1, entryPrice: 500, stopLoss: 480, targetPrice: 550 });
+assertEqual(posLong.side, 'Long', 'position size detects Long');
+assertEqual(posLong.quantity, 50, 'position size quantity = 1000 / 20 = 50');
+assertEqual(posLong.riskRewardRatio, 2.5, 'position size R:R = 1:2.5');
+assertEqual(posLong.capitalRequired, 25000, 'position size capital needed');
+const posShort = calculatePositionSize({ capital: 100000, riskPct: 2, entryPrice: 400, stopLoss: 420, targetPrice: 340 });
+assertEqual(posShort.side, 'Short', 'position size detects Short');
+assertEqual(posShort.quantity, 100, 'short position size quantity');
+assertEqual(posShort.riskRewardRatio, 3, 'short position R:R = 1:3');
+
+const brokDel = calculateIndianBrokerage({ mode: 'delivery', buyPrice: 500, sellPrice: 525, quantity: 100, includeDp: true });
+assertEqual(brokDel.brokerage, 0, 'delivery brokerage is 0');
+assertEqual(brokDel.dpCharge, 15.34, 'delivery includes 15.34 DP charge');
+const brokBreakEvenCheck = calculateIndianBrokerage({
+  mode: 'delivery',
+  buyPrice: 500,
+  sellPrice: brokDel.breakEvenSellPrice,
+  quantity: 100,
+  includeDp: true,
+});
+assertApprox(brokBreakEvenCheck.netPnl, 0, 0.05, 'delivery break-even sell yields ~0 net P&L');
+const brokIntra = calculateIndianBrokerage({ mode: 'intraday', buyPrice: 500, sellPrice: 510, quantity: 200 });
+assertEqual(brokIntra.brokerage, 40, 'intraday brokerage capped at 20 + 20 = 40');
+assertEqual(brokIntra.dpCharge, 0, 'intraday has 0 DP charge');
+const intraBreakEven = calculateIndianBrokerage({
+  mode: 'intraday',
+  buyPrice: 500,
+  sellPrice: brokIntra.breakEvenSellPrice,
+  quantity: 200,
+});
+assertApprox(intraBreakEven.netPnl, 0, 0.05, 'intraday break-even sell yields ~0 net P&L');
 
 // Verify one-time preset seeding migration for existing saved user formulas
 const legacyStoreMap = new Map([

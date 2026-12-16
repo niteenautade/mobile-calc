@@ -73,7 +73,7 @@ const STAR_OUTLINE =
 const STAR_FILLED =
   '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
 
-export function renderTileGrid({ tiles, pinnedIds, openAttr, icons, unpinnedTitle }) {
+export function renderTileGrid({ tiles, pinnedIds, openAttr, icons, unpinnedTitle, sections = null }) {
   const { pinned, unpinned } = partitionPinnedTiles(tiles, pinnedIds);
 
   const renderCard = (t, isPinned) => `
@@ -101,7 +101,17 @@ export function renderTileGrid({ tiles, pinnedIds, openAttr, icons, unpinnedTitl
       <div class="converter-grid">${pinned.map((t) => renderCard(t, true)).join('')}</div>
     `;
   }
-  if (unpinned.length > 0) {
+  if (sections && sections.length > 0) {
+    for (const sec of sections) {
+      const group = unpinned.filter((t) => (t.category || 'general') === sec.key);
+      if (group.length > 0) {
+        html += `
+          <div class="section-label">${escapeHtml(sec.title)}</div>
+          <div class="converter-grid">${group.map((t) => renderCard(t, false)).join('')}</div>
+        `;
+      }
+    }
+  } else if (unpinned.length > 0) {
     html += `
       <div class="section-label">${escapeHtml(pinned.length > 0 ? `More ${unpinnedTitle}` : unpinnedTitle)}</div>
       <div class="converter-grid">${unpinned.map((t) => renderCard(t, false)).join('')}</div>

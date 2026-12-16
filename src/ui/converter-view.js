@@ -13,8 +13,11 @@ import {
   calculateBMI,
   calculateDateDiff,
   calculateDiscount,
+  calculateIndianBrokerage,
   calculatePercentage,
+  calculatePositionSize,
   calculateStockAverage,
+  solveTargetAverage,
 } from '../converters/life-calculators.js';
 import { NUMERAL_BASES, UNIT_CATEGORIES, convertNumeralBase, convertUnitValue, formatConvertedValue } from '../converters/unit-definitions.js';
 import { formatMaxDecimals, formatNumber } from '../engine/math-engine.js';
@@ -24,6 +27,10 @@ import { escapeHtml, loadPinnedIds, renderSubViewHeader, renderTileGrid, toggleP
 const PINNED_CONV_KEY = 'miui_calc_pinned_conv_v1';
 
 const CONVERTER_TILES = [
+  { id: 'stockTarget', name: 'Stock Target', icon: 'stock', category: 'stock' },
+  { id: 'stockAvg', name: 'Stock Average', icon: 'stockAvg', category: 'stock' },
+  { id: 'positionSize', name: 'Position & R:R', icon: 'posSize', category: 'stock' },
+  { id: 'brokerage', name: 'Brokerage', icon: 'brokerage', category: 'stock' },
   { id: 'custom', name: 'Custom Formulas', featured: true, badge: 'NEW', icon: 'fx' },
   { id: 'currency', name: 'Currency', icon: 'currency' },
   { id: 'length', name: 'Length', icon: 'length' },
@@ -40,8 +47,6 @@ const CONVERTER_TILES = [
   { id: 'date', name: 'Date', icon: 'date' },
   { id: 'discount', name: 'Discount', icon: 'discount' },
   { id: 'percentage', name: 'Percentage', icon: 'percent' },
-  { id: 'stockTarget', name: 'Stock Target', icon: 'stock' },
-  { id: 'stockAvg', name: 'Stock Average', icon: 'stockAvg' },
 ];
 
 const ICONS = {
@@ -63,6 +68,8 @@ const ICONS = {
   percent: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
   stock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>',
   stockAvg: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l5-5 4 4 7-8"/><path d="M4 12h16" stroke-dasharray="2 2"/></svg>',
+  posSize: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/></svg>',
+  brokerage: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h4M9 16h6"/></svg>',
 };
 
 function todayISO() {
@@ -105,6 +112,9 @@ export function createConverterView(container, { showToast }) {
       { quantity: '100', price: '200' },
       { quantity: '50', price: '150' },
     ],
+    stockAvgTarget: { targetAverage: '165', marketPrice: '140' },
+    positionSize: { capital: '100000', riskPct: '1', entryPrice: '500', stopLoss: '480', targetPrice: '550' },
+    brokerage: { mode: 'delivery', buyPrice: '500', sellPrice: '525', quantity: '100', includeDp: true },
     pinnedIds: loadPinnedIds(PINNED_CONV_KEY),
   };
 
@@ -117,6 +127,10 @@ export function createConverterView(container, { showToast }) {
       openAttr: 'data-open-tool',
       icons: ICONS,
       unpinnedTitle: 'Converters & Programmable Formulas',
+      sections: [
+        { key: 'stock', title: 'Stock Trading' },
+        { key: 'general', title: 'Converters & Programmable Formulas' },
+      ],
     });
   }
 
@@ -605,6 +619,20 @@ export function createConverterView(container, { showToast }) {
             <div id="lifeResultBox" style="display:flex;flex-direction:column;gap:10px;">
               ${buildStockAvgResultHTML()}
             </div>
+            <div class="card">
+              <div class="field-label">Target Average Solver</div>
+              <div class="field-row-inline">
+                <div class="field-row">
+                  <label class="field-label">Target Average</label>
+                  <input class="input" type="number" step="any" data-life="stockAvgTarget.targetAverage" value="${escapeHtml(state.stockAvgTarget.targetAverage)}" />
+                </div>
+                <div class="field-row">
+                  <label class="field-label">Current Market Price</label>
+                  <input class="input" type="number" step="any" data-life="stockAvgTarget.marketPrice" value="${escapeHtml(state.stockAvgTarget.marketPrice)}" />
+                </div>
+              </div>
+              <div id="targetAvgSolverBox">${buildTargetAvgSolverHTML()}</div>
+            </div>
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <span class="section-label" style="margin:0;">Purchase Entries</span>
               <button class="btn btn-sm btn-primary" data-cmd="add-lot">+ Add Buy</button>
@@ -613,6 +641,157 @@ export function createConverterView(container, { showToast }) {
           </div>
         </div>
       `;
+      return;
+    }
+
+    if (toolId === 'positionSize') {
+      container.innerHTML = `
+        <div class="subview">
+          ${renderSubViewHeader({ title: 'Position Size & R:R', backAction: 'back-grid' })}
+          <div class="subview-body">
+            <div class="card">
+              <div class="field-row-inline">
+                <div class="field-row">
+                  <label class="field-label">Capital</label>
+                  <input class="input" type="number" step="any" data-life="positionSize.capital" value="${escapeHtml(state.positionSize.capital)}" />
+                </div>
+                <div class="field-row">
+                  <label class="field-label">Risk / Trade (%)</label>
+                  <input class="input" type="number" step="any" data-life="positionSize.riskPct" value="${escapeHtml(state.positionSize.riskPct)}" />
+                </div>
+              </div>
+              <div class="field-row-inline">
+                <div class="field-row">
+                  <label class="field-label">Entry Price</label>
+                  <input class="input" type="number" step="any" data-life="positionSize.entryPrice" value="${escapeHtml(state.positionSize.entryPrice)}" />
+                </div>
+                <div class="field-row">
+                  <label class="field-label">Stop-Loss</label>
+                  <input class="input" type="number" step="any" data-life="positionSize.stopLoss" value="${escapeHtml(state.positionSize.stopLoss)}" />
+                </div>
+              </div>
+              <div class="field-row">
+                <label class="field-label">Target Price</label>
+                <input class="input" type="number" step="any" data-life="positionSize.targetPrice" value="${escapeHtml(state.positionSize.targetPrice)}" />
+              </div>
+            </div>
+            <div id="lifeResultBox" style="display:flex;flex-direction:column;gap:10px;">
+              ${buildPositionSizeHTML()}
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (toolId === 'brokerage') {
+      container.innerHTML = `
+        <div class="subview">
+          ${renderSubViewHeader({ title: 'Equity Brokerage (India)', backAction: 'back-grid' })}
+          <div class="subview-body">
+            <div class="chip-row">
+              <button class="chip ${state.brokerage.mode === 'delivery' ? 'active' : ''}" data-brok-mode="delivery">Delivery (CNC)</button>
+              <button class="chip ${state.brokerage.mode === 'intraday' ? 'active' : ''}" data-brok-mode="intraday">Intraday (MIS)</button>
+            </div>
+            <div class="card">
+              <div class="field-row-inline">
+                <div class="field-row">
+                  <label class="field-label">Buy Price</label>
+                  <input class="input" type="number" step="any" data-life="brokerage.buyPrice" value="${escapeHtml(state.brokerage.buyPrice)}" />
+                </div>
+                <div class="field-row">
+                  <label class="field-label">Sell Price</label>
+                  <input class="input" type="number" step="any" data-life="brokerage.sellPrice" value="${escapeHtml(state.brokerage.sellPrice)}" />
+                </div>
+              </div>
+              <div class="field-row">
+                <label class="field-label">Quantity</label>
+                <input class="input" type="number" step="1" data-life="brokerage.quantity" value="${escapeHtml(state.brokerage.quantity)}" />
+              </div>
+              ${
+                state.brokerage.mode === 'delivery'
+                  ? `<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
+                      <input type="checkbox" id="brokDpToggle" ${state.brokerage.includeDp ? 'checked' : ''} />
+                      Include CDSL DP Charge (₹15.34 on sell)
+                    </label>`
+                  : ''
+              }
+            </div>
+            <div id="lifeResultBox" style="display:flex;flex-direction:column;gap:10px;">
+              ${buildBrokerageHTML()}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  function buildTargetAvgSolverHTML() {
+    try {
+      const avg = calculateStockAverage(state.stockAvg);
+      const solved = solveTargetAverage({
+        totalShares: avg.totalShares,
+        totalInvested: avg.totalInvested,
+        targetAverage: state.stockAvgTarget.targetAverage,
+        marketPrice: state.stockAvgTarget.marketPrice,
+      });
+      if (solved.status === 'already') {
+        return `<div class="status-banner success">Already at target average (${formatMaxDecimals(solved.resultingAverage, 2, 'indian')})</div>`;
+      }
+      return `
+        <div class="status-banner success" style="flex-direction:column;align-items:flex-start;gap:4px;">
+          <strong>Buy ${formatNumber(solved.wholeShares)} more shares at ₹${formatMaxDecimals(state.stockAvgTarget.marketPrice, 2, 'indian')} to bring average to ₹${formatMaxDecimals(solved.resultingAverage, 2, 'indian')}</strong>
+          <span>Additional cost: ₹${formatMaxDecimals(solved.additionalCost, 2, 'indian')} (exact: ${formatNumber(solved.exactShares, 4)} shares)</span>
+        </div>
+      `;
+    } catch (err) {
+      return `<div class="status-banner error">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function buildPositionSizeHTML() {
+    try {
+      const r = calculatePositionSize(state.positionSize);
+      return `
+        <div class="result-hero">
+          <div class="result-hero-label">Quantity to Buy (${escapeHtml(r.side)}) · R:R 1 : ${formatMaxDecimals(r.riskRewardRatio, 2)}</div>
+          <div class="result-hero-value">${formatNumber(r.quantity)} shares</div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-box"><span class="stat-label">Capital Needed</span><span class="stat-value">${formatMaxDecimals(r.capitalRequired, 2, 'indian')} (${formatMaxDecimals(r.capitalUsedPct, 1)}%)</span></div>
+          <div class="stat-box"><span class="stat-label">Max Loss</span><span class="stat-value" style="color:var(--danger);">${formatMaxDecimals(r.maxLoss, 2, 'indian')}</span></div>
+          <div class="stat-box"><span class="stat-label">Expected Profit</span><span class="stat-value" style="color:var(--success);">${formatMaxDecimals(r.expectedProfit, 2, 'indian')}</span></div>
+          <div class="stat-box"><span class="stat-label">Risk : Reward</span><span class="stat-value">1 : ${formatMaxDecimals(r.riskRewardRatio, 2)}</span></div>
+        </div>
+      `;
+    } catch (err) {
+      return `<div class="status-banner error">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function buildBrokerageHTML() {
+    try {
+      const r = calculateIndianBrokerage(state.brokerage);
+      const pnlColor = r.netPnl >= 0 ? 'var(--success)' : 'var(--danger)';
+      return `
+        <div class="result-hero">
+          <div class="result-hero-label">Net P&amp;L · Break-Even Sell: ₹${formatMaxDecimals(r.breakEvenSellPrice, 2, 'indian')}</div>
+          <div class="result-hero-value" style="color:${pnlColor};">${r.netPnl >= 0 ? '+' : ''}₹${formatMaxDecimals(r.netPnl, 2, 'indian')}</div>
+          <div class="stat-label" style="color:var(--text-secondary);">Points to break even: +₹${formatMaxDecimals(r.pointsToBreakEven, 2, 'indian')} / share</div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-box"><span class="stat-label">Turnover</span><span class="stat-value">₹${formatMaxDecimals(r.turnover, 2, 'indian')}</span></div>
+          <div class="stat-box"><span class="stat-label">Total Charges</span><span class="stat-value" style="color:var(--danger);">₹${formatMaxDecimals(r.totalCharges, 2, 'indian')}</span></div>
+          <div class="stat-box"><span class="stat-label">Brokerage</span><span class="stat-value">₹${formatMaxDecimals(r.brokerage, 2, 'indian')}</span></div>
+          <div class="stat-box"><span class="stat-label">STT</span><span class="stat-value">₹${formatMaxDecimals(r.stt, 2, 'indian')}</span></div>
+          <div class="stat-box"><span class="stat-label">Exchange + SEBI</span><span class="stat-value">₹${formatMaxDecimals(r.exchangeTxn + r.sebiCharges, 2, 'indian')}</span></div>
+          <div class="stat-box"><span class="stat-label">Stamp Duty</span><span class="stat-value">₹${formatMaxDecimals(r.stampDuty, 2, 'indian')}</span></div>
+          <div class="stat-box"><span class="stat-label">18% GST</span><span class="stat-value">₹${formatMaxDecimals(r.gst, 2, 'indian')}</span></div>
+          <div class="stat-box"><span class="stat-label">DP Charge</span><span class="stat-value">₹${formatMaxDecimals(r.dpCharge, 2, 'indian')}</span></div>
+        </div>
+      `;
+    } catch (err) {
+      return `<div class="status-banner error">${escapeHtml(err.message)}</div>`;
     }
   }
 
@@ -687,7 +866,7 @@ export function createConverterView(container, { showToast }) {
   container.addEventListener('click', async (e) => {
     if (isCustomControlled()) return; // Handled by customFormulasController
 
-    const target = e.target.closest('[data-pin-id], [data-open-tool], [data-action], [data-unit-row], [data-ukey], [data-num-row], [data-nkey], [data-curr-row], [data-rkey], [data-cmd], [data-bmi-sys], [data-pct-mode], [data-rm-lot]');
+    const target = e.target.closest('[data-pin-id], [data-open-tool], [data-action], [data-unit-row], [data-ukey], [data-num-row], [data-nkey], [data-curr-row], [data-rkey], [data-cmd], [data-bmi-sys], [data-pct-mode], [data-brok-mode], [data-rm-lot]');
     if (!target) return;
 
     if (target.dataset.pinId) {
@@ -814,6 +993,12 @@ export function createConverterView(container, { showToast }) {
       return;
     }
 
+    if (target.dataset.brokMode) {
+      state.brokerage.mode = target.dataset.brokMode;
+      render();
+      return;
+    }
+
     switch (target.dataset.cmd) {
       case 'refresh-rates': {
         state.currFetching = true;
@@ -873,6 +1058,10 @@ export function createConverterView(container, { showToast }) {
       state.numBases[idx] = Number(el.value);
       if (idx === state.numActiveRow) state.numInputStr = '0';
       render();
+    } else if (el.id === 'brokDpToggle') {
+      state.brokerage.includeDp = el.checked;
+      const box = container.querySelector('#lifeResultBox');
+      if (box) box.innerHTML = buildBrokerageHTML();
     } else if (el.dataset.currSelect !== undefined) {
       const idx = Number(el.dataset.currSelect);
       state.currency.selected[idx] = el.value;
@@ -900,19 +1089,23 @@ export function createConverterView(container, { showToast }) {
         }
         const box = container.querySelector('#lifeResultBox');
         if (box) box.innerHTML = buildStockAvgResultHTML();
+        const solverBox = container.querySelector('#targetAvgSolverBox');
+        if (solverBox) solverBox.innerHTML = buildTargetAvgSolverHTML();
       }
       return;
     }
     if (el.dataset.life) {
       const [group, field] = el.dataset.life.split('.');
       state[group][field] = el.value;
+      if (group === 'stockAvgTarget') {
+        const solverBox = container.querySelector('#targetAvgSolverBox');
+        if (solverBox) solverBox.innerHTML = buildTargetAvgSolverHTML();
+        return;
+      }
       // Update result box in place to preserve input focus
       const box = container.querySelector('#lifeResultBox');
       if (box) {
-        const temp = document.createElement('div');
-        const active = state.activeTool;
-        // Compute updated result HTML cleanly
-        renderLifeResultInto(active, box);
+        renderLifeResultInto(state.activeTool, box);
       }
     }
   });
@@ -967,6 +1160,10 @@ export function createConverterView(container, { showToast }) {
         box.innerHTML = `
           <div class="result-hero"><div class="result-hero-label">${escapeHtml(r.label)}</div><div class="result-hero-value">${formatNumber(r.value)}${r.suffix || ''}</div></div>
         `;
+      } else if (toolId === 'positionSize') {
+        box.innerHTML = buildPositionSizeHTML();
+      } else if (toolId === 'brokerage') {
+        box.innerHTML = buildBrokerageHTML();
       }
     } catch (err) {
       box.innerHTML = `<div class="status-banner error">${escapeHtml(err.message)}</div>`;
