@@ -8,9 +8,16 @@
  */
 
 import { CURRENCIES, convertCurrency, loadCurrencyState, refreshLiveRates, saveCurrencyState } from '../converters/currency.js';
-import { calculateAge, calculateBMI, calculateDateDiff, calculateDiscount, calculatePercentage } from '../converters/life-calculators.js';
+import {
+  calculateAge,
+  calculateBMI,
+  calculateDateDiff,
+  calculateDiscount,
+  calculatePercentage,
+  calculateStockAverage,
+} from '../converters/life-calculators.js';
 import { NUMERAL_BASES, UNIT_CATEGORIES, convertNumeralBase, convertUnitValue, formatConvertedValue } from '../converters/unit-definitions.js';
-import { formatNumber } from '../engine/math-engine.js';
+import { formatMaxDecimals, formatNumber } from '../engine/math-engine.js';
 import { createCustomFormulasView } from './custom-formulas-view.js';
 import { escapeHtml, renderSubViewHeader } from './dom-helpers.js';
 
@@ -32,6 +39,7 @@ const CONVERTER_TILES = [
   { id: 'discount', name: 'Discount', icon: 'discount' },
   { id: 'percentage', name: 'Percentage', icon: 'percent' },
   { id: 'stockTarget', name: 'Stock Target', icon: 'stock' },
+  { id: 'stockAvg', name: 'Stock Average', icon: 'stockAvg' },
 ];
 
 const ICONS = {
@@ -52,6 +60,7 @@ const ICONS = {
   discount: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-8-8V4h8l8 8z"/><circle cx="9" cy="9" r="1.5"/></svg>',
   percent: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
   stock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>',
+  stockAvg: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l5-5 4 4 7-8"/><path d="M4 12h16" stroke-dasharray="2 2"/></svg>',
 };
 
 function todayISO() {
@@ -90,6 +99,10 @@ export function createConverterView(container, { showToast }) {
     dateDiff: { start: '2026-01-01', end: todayISO() },
     discount: { price: '1000', discountPct: '20', taxPct: '0' },
     percentage: { mode: 'percentOf', a: '15', b: '200' },
+    stockAvg: [
+      { quantity: '100', price: '200' },
+      { quantity: '50', price: '150' },
+    ],
   };
 
   let customFormulasController = null;
@@ -551,6 +564,79 @@ export function createConverterView(container, { showToast }) {
           </div>
         </div>
       `;
+      return;
+    }
+
+    if (toolId === 'stockAvg') {
+      const lotsHTML = state.stockAvg
+        .map((lot, idx) => {
+          const qty = Number(lot.quantity);
+          const price = Number(lot.price);
+          const costText =
+            Number.isFinite(qty) && qty > 0 && Number.isFinite(price) && price >= 0
+              ? `Invested: ${formatMaxDecimals(qty * price, 2, 'indian')}`
+              : '';
+          return `
+            <div class="card" style="padding:10px;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="field-label">Buy #${idx + 1}</span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="stat-label" id="lotCost-${idx}">${escapeHtml(costText)}</span>
+                  ${state.stockAvg.length > 1 ? `<button class="btn btn-sm btn-danger" data-rm-lot="${idx}">Remove</button>` : ''}
+                </div>
+              </div>
+              <div class="field-row-inline">
+                <div class="field-row">
+                  <label class="field-label">Quantity</label>
+                  <input class="input" type="number" step="any" data-lot="${idx}:quantity" value="${escapeHtml(lot.quantity)}" placeholder="Shares" />
+                </div>
+                <div class="field-row">
+                  <label class="field-label">Buy Price</label>
+                  <input class="input" type="number" step="any" data-lot="${idx}:price" value="${escapeHtml(lot.price)}" placeholder="Price" />
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      container.innerHTML = `
+        <div class="subview">
+          ${renderSubViewHeader({
+            title: 'Stock Averaging',
+            backAction: 'back-grid',
+            rightHtml: `<button class="btn btn-sm btn-secondary" data-cmd="reset-stock-avg">Reset</button>`,
+          })}
+          <div class="subview-body">
+            <div id="lifeResultBox" style="display:flex;flex-direction:column;gap:10px;">
+              ${buildStockAvgResultHTML()}
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="section-label" style="margin:0;">Purchase Entries</span>
+              <button class="btn btn-sm btn-primary" data-cmd="add-lot">+ Add Buy</button>
+            </div>
+            ${lotsHTML}
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  function buildStockAvgResultHTML() {
+    try {
+      const r = calculateStockAverage(state.stockAvg);
+      return `
+        <div class="result-hero">
+          <div class="result-hero-label">Average Stock Price</div>
+          <div class="result-hero-value">${formatMaxDecimals(r.averagePrice, 2, 'indian')}</div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-box"><span class="stat-label">Total Shares</span><span class="stat-value">${formatNumber(r.totalShares)}</span></div>
+          <div class="stat-box"><span class="stat-label">Total Invested</span><span class="stat-value">${formatMaxDecimals(r.totalInvested, 2, 'indian')}</span></div>
+        </div>
+      `;
+    } catch (err) {
+      return `<div class="status-banner error">${escapeHtml(err.message)}</div>`;
     }
   }
 
@@ -607,8 +693,17 @@ export function createConverterView(container, { showToast }) {
   container.addEventListener('click', async (e) => {
     if (isCustomControlled()) return; // Handled by customFormulasController
 
-    const target = e.target.closest('[data-open-tool], [data-action], [data-unit-row], [data-ukey], [data-num-row], [data-nkey], [data-curr-row], [data-rkey], [data-cmd], [data-bmi-sys], [data-pct-mode]');
+    const target = e.target.closest('[data-open-tool], [data-action], [data-unit-row], [data-ukey], [data-num-row], [data-nkey], [data-curr-row], [data-rkey], [data-cmd], [data-bmi-sys], [data-pct-mode], [data-rm-lot]');
     if (!target) return;
+
+    if (target.dataset.rmLot !== undefined) {
+      const idx = Number(target.dataset.rmLot);
+      if (state.stockAvg.length > 1) {
+        state.stockAvg.splice(idx, 1);
+        render();
+      }
+      return;
+    }
 
     if (target.dataset.openTool) {
       state.activeTool = target.dataset.openTool;
@@ -750,6 +845,17 @@ export function createConverterView(container, { showToast }) {
         render();
         break;
       }
+      case 'add-lot':
+        state.stockAvg.push({ quantity: '50', price: '100' });
+        render();
+        break;
+      case 'reset-stock-avg':
+        state.stockAvg = [
+          { quantity: '100', price: '200' },
+          { quantity: '50', price: '150' },
+        ];
+        render();
+        break;
       default:
         break;
     }
@@ -778,6 +884,25 @@ export function createConverterView(container, { showToast }) {
   container.addEventListener('input', (e) => {
     if (isCustomControlled()) return;
     const el = e.target;
+    if (el.dataset.lot) {
+      const [idxStr, field] = el.dataset.lot.split(':');
+      const idx = Number(idxStr);
+      if (state.stockAvg[idx]) {
+        state.stockAvg[idx][field] = el.value;
+        const lotCostEl = container.querySelector(`#lotCost-${idx}`);
+        if (lotCostEl) {
+          const qty = Number(state.stockAvg[idx].quantity);
+          const price = Number(state.stockAvg[idx].price);
+          lotCostEl.textContent =
+            Number.isFinite(qty) && qty > 0 && Number.isFinite(price) && price >= 0
+              ? `Invested: ${formatMaxDecimals(qty * price, 2, 'indian')}`
+              : '';
+        }
+        const box = container.querySelector('#lifeResultBox');
+        if (box) box.innerHTML = buildStockAvgResultHTML();
+      }
+      return;
+    }
     if (el.dataset.life) {
       const [group, field] = el.dataset.life.split('.');
       state[group][field] = el.value;

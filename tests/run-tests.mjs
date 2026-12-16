@@ -8,6 +8,7 @@ import {
   calculateDateDiff,
   calculateDiscount,
   calculatePercentage,
+  calculateStockAverage,
 } from '../src/converters/life-calculators.js';
 import {
   calculateGST,
@@ -201,6 +202,20 @@ assertEqual(calculateDiscount({ price: 1000, discountPct: 20, taxPct: 10 }).fina
 assertEqual(calculatePercentage('percentOf', 15, 200).value, 30, '15% of 200');
 assertEqual(calculatePercentage('whatPercent', 50, 200).value, 25, '50 is 25% of 200');
 assertEqual(calculatePercentage('percentChange', 100, 125).value, 25, '100 -> 125 is +25%');
+
+const stockAvg = calculateStockAverage([
+  { quantity: 100, price: 200 },
+  { quantity: 50, price: 150 },
+]);
+assertEqual(stockAvg.totalShares, 150, 'stock avg total shares');
+assertEqual(stockAvg.totalInvested, 27500, 'stock avg total invested');
+assertApprox(stockAvg.averagePrice, 183.333333333, 1e-6, 'stock avg weighted price');
+assertThrows(() => calculateStockAverage([]), 'at least one purchase', 'stock avg rejects empty list');
+assertThrows(
+  () => calculateStockAverage([{ quantity: 0, price: 100 }]),
+  'positive quantity',
+  'stock avg rejects zero quantity'
+);
 
 // Verify one-time preset seeding migration for existing saved user formulas
 const legacyStoreMap = new Map([

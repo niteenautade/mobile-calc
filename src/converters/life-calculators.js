@@ -121,3 +121,29 @@ export function calculatePercentage(mode, a, b) {
       throw new Error('Unknown percentage mode');
   }
 }
+
+export function calculateStockAverage(lots) {
+  if (!Array.isArray(lots) || lots.length === 0) {
+    throw new Error('Add at least one purchase entry');
+  }
+  let totalShares = 0;
+  let totalInvested = 0;
+  const breakdown = lots.map((lot, idx) => {
+    const qty = Number(lot?.quantity);
+    const price = Number(lot?.price);
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) {
+      throw new Error(`Enter positive quantity and non-negative price for Buy #${idx + 1}`);
+    }
+    const cost = cleanFloat(qty * price);
+    totalShares += qty;
+    totalInvested += qty * price;
+    return { quantity: cleanFloat(qty), price: cleanFloat(price), cost };
+  });
+
+  return {
+    totalShares: cleanFloat(totalShares),
+    totalInvested: cleanFloat(totalInvested),
+    averagePrice: cleanFloat(totalInvested / totalShares),
+    breakdown,
+  };
+}
