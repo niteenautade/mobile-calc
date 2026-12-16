@@ -1,3 +1,5 @@
+import { formatIndianInput, sanitizeDecimalInput } from '../engine/math-engine.js';
+
 export function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -118,4 +120,31 @@ export function renderTileGrid({ tiles, pinnedIds, openAttr, icons, unpinnedTitl
     `;
   }
   return `<div class="scroll-view">${html}</div>`;
+}
+
+export function applyIndianAmountFormatting(el, allowNegative = false) {
+  const raw = el.value;
+  const start = el.selectionStart ?? raw.length;
+  let nonCommaBefore = 0;
+  for (let i = 0; i < start; i++) {
+    if (raw[i] !== ',') nonCommaBefore++;
+  }
+
+  const clean = sanitizeDecimalInput(raw, allowNegative);
+  const formatted = formatIndianInput(clean, allowNegative);
+  if (el.value !== formatted) {
+    el.value = formatted;
+    let pos = 0;
+    let seen = 0;
+    while (pos < formatted.length && seen < nonCommaBefore) {
+      if (formatted[pos] !== ',') seen++;
+      pos++;
+    }
+    try {
+      el.setSelectionRange(pos, pos);
+    } catch {
+      // Ignore if input is not focused/selectable
+    }
+  }
+  return clean;
 }

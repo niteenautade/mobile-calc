@@ -442,23 +442,49 @@ export function cleanFloat(num) {
   return Number(num.toPrecision(12));
 }
 
+function formatIndianIntPart(intPart) {
+  const sign = intPart.startsWith('-') ? '-' : '';
+  const digits = sign ? intPart.slice(1) : intPart;
+  if (digits.length <= 3) return intPart;
+  const last3 = digits.slice(-3);
+  const rest = digits.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+  return `${sign}${rest},${last3}`;
+}
+
 function addCommas(numStr, grouping = 'standard') {
   const [intPart, decPart] = numStr.split('.');
-  let formattedInt;
-  if (grouping === 'indian') {
-    const sign = intPart.startsWith('-') ? '-' : '';
-    const digits = sign ? intPart.slice(1) : intPart;
-    if (digits.length <= 3) {
-      formattedInt = intPart;
-    } else {
-      const last3 = digits.slice(-3);
-      const rest = digits.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
-      formattedInt = `${sign}${rest},${last3}`;
-    }
-  } else {
-    formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  }
+  const formattedInt =
+    grouping === 'indian'
+      ? formatIndianIntPart(intPart)
+      : intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
+}
+
+export function sanitizeDecimalInput(raw, allowNegative = false) {
+  const str = String(raw ?? '').replace(/,/g, '');
+  let out = '';
+  let hasDot = false;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch >= '0' && ch <= '9') {
+      out += ch;
+    } else if (ch === '.' && !hasDot) {
+      hasDot = true;
+      out += '.';
+    } else if (allowNegative && ch === '-' && out === '' && i === 0) {
+      out += '-';
+    }
+  }
+  return out;
+}
+
+export function formatIndianInput(raw, allowNegative = false) {
+  const clean = sanitizeDecimalInput(raw, allowNegative);
+  if (!clean || clean === '-') return clean;
+  const hasDot = clean.includes('.');
+  const [intPart, decPart] = clean.split('.');
+  const groupedInt = intPart === '' || intPart === '-' ? intPart : formatIndianIntPart(intPart);
+  return hasDot ? `${groupedInt}.${decPart ?? ''}` : groupedInt;
 }
 
 export function formatNumber(num, maxDigits = 12) {

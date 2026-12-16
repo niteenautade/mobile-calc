@@ -20,9 +20,16 @@ import {
   solveTargetAverage,
 } from '../converters/life-calculators.js';
 import { NUMERAL_BASES, UNIT_CATEGORIES, convertNumeralBase, convertUnitValue, formatConvertedValue } from '../converters/unit-definitions.js';
-import { formatMaxDecimals, formatNumber } from '../engine/math-engine.js';
+import { formatIndianInput, formatMaxDecimals, formatNumber } from '../engine/math-engine.js';
 import { createCustomFormulasView } from './custom-formulas-view.js';
-import { escapeHtml, loadPinnedIds, renderSubViewHeader, renderTileGrid, togglePinnedId } from './dom-helpers.js';
+import {
+  applyIndianAmountFormatting,
+  escapeHtml,
+  loadPinnedIds,
+  renderSubViewHeader,
+  renderTileGrid,
+  togglePinnedId,
+} from './dom-helpers.js';
 
 const PINNED_CONV_KEY = 'miui_calc_pinned_conv_v1';
 
@@ -514,7 +521,7 @@ export function createConverterView(container, { showToast }) {
             <div class="card">
               <div class="field-row">
                 <label class="field-label">Original Price</label>
-                <input class="input" type="number" step="any" data-life="discount.price" value="${escapeHtml(state.discount.price)}" />
+                <input class="input" type="text" inputmode="decimal" data-amount="true" data-life="discount.price" value="${escapeHtml(formatIndianInput(state.discount.price))}" />
               </div>
               <div class="field-row-inline">
                 <div class="field-row">
@@ -600,7 +607,7 @@ export function createConverterView(container, { showToast }) {
                 </div>
                 <div class="field-row">
                   <label class="field-label">Buy Price</label>
-                  <input class="input" type="number" step="any" data-lot="${idx}:price" value="${escapeHtml(lot.price)}" placeholder="Price" />
+                  <input class="input" type="text" inputmode="decimal" data-amount="true" data-lot="${idx}:price" value="${escapeHtml(formatIndianInput(lot.price))}" placeholder="Price" />
                 </div>
               </div>
             </div>
@@ -624,11 +631,11 @@ export function createConverterView(container, { showToast }) {
               <div class="field-row-inline">
                 <div class="field-row">
                   <label class="field-label">Target Average</label>
-                  <input class="input" type="number" step="any" data-life="stockAvgTarget.targetAverage" value="${escapeHtml(state.stockAvgTarget.targetAverage)}" />
+                  <input class="input" type="text" inputmode="decimal" data-amount="true" data-life="stockAvgTarget.targetAverage" value="${escapeHtml(formatIndianInput(state.stockAvgTarget.targetAverage))}" />
                 </div>
                 <div class="field-row">
                   <label class="field-label">Current Market Price</label>
-                  <input class="input" type="number" step="any" data-life="stockAvgTarget.marketPrice" value="${escapeHtml(state.stockAvgTarget.marketPrice)}" />
+                  <input class="input" type="text" inputmode="decimal" data-amount="true" data-life="stockAvgTarget.marketPrice" value="${escapeHtml(formatIndianInput(state.stockAvgTarget.marketPrice))}" />
                 </div>
               </div>
               <div id="targetAvgSolverBox">${buildTargetAvgSolverHTML()}</div>
@@ -653,7 +660,7 @@ export function createConverterView(container, { showToast }) {
               <div class="field-row-inline">
                 <div class="field-row">
                   <label class="field-label">Capital</label>
-                  <input class="input" type="number" step="any" data-life="positionSize.capital" value="${escapeHtml(state.positionSize.capital)}" />
+                  <input class="input" type="text" inputmode="decimal" data-amount="true" data-life="positionSize.capital" value="${escapeHtml(formatIndianInput(state.positionSize.capital))}" />
                 </div>
                 <div class="field-row">
                   <label class="field-label">Risk / Trade (%)</label>
@@ -663,16 +670,16 @@ export function createConverterView(container, { showToast }) {
               <div class="field-row-inline">
                 <div class="field-row">
                   <label class="field-label">Entry Price</label>
-                  <input class="input" type="number" step="any" data-life="positionSize.entryPrice" value="${escapeHtml(state.positionSize.entryPrice)}" />
+                  <input class="input" type="text" inputmode="decimal" data-amount="true" data-life="positionSize.entryPrice" value="${escapeHtml(formatIndianInput(state.positionSize.entryPrice))}" />
                 </div>
                 <div class="field-row">
                   <label class="field-label">Stop-Loss</label>
-                  <input class="input" type="number" step="any" data-life="positionSize.stopLoss" value="${escapeHtml(state.positionSize.stopLoss)}" />
+                  <input class="input" type="text" inputmode="decimal" data-amount="true" data-life="positionSize.stopLoss" value="${escapeHtml(formatIndianInput(state.positionSize.stopLoss))}" />
                 </div>
               </div>
               <div class="field-row">
                 <label class="field-label">Target Price</label>
-                <input class="input" type="number" step="any" data-life="positionSize.targetPrice" value="${escapeHtml(state.positionSize.targetPrice)}" />
+                <input class="input" type="text" inputmode="decimal" data-amount="true" data-life="positionSize.targetPrice" value="${escapeHtml(formatIndianInput(state.positionSize.targetPrice))}" />
               </div>
             </div>
             <div id="lifeResultBox" style="display:flex;flex-direction:column;gap:10px;">
@@ -697,11 +704,11 @@ export function createConverterView(container, { showToast }) {
               <div class="field-row-inline">
                 <div class="field-row">
                   <label class="field-label">Buy Price</label>
-                  <input class="input" type="number" step="any" data-life="brokerage.buyPrice" value="${escapeHtml(state.brokerage.buyPrice)}" />
+                  <input class="input" type="text" inputmode="decimal" data-amount="true" data-life="brokerage.buyPrice" value="${escapeHtml(formatIndianInput(state.brokerage.buyPrice))}" />
                 </div>
                 <div class="field-row">
                   <label class="field-label">Sell Price</label>
-                  <input class="input" type="number" step="any" data-life="brokerage.sellPrice" value="${escapeHtml(state.brokerage.sellPrice)}" />
+                  <input class="input" type="text" inputmode="decimal" data-amount="true" data-life="brokerage.sellPrice" value="${escapeHtml(formatIndianInput(state.brokerage.sellPrice))}" />
                 </div>
               </div>
               <div class="field-row">
@@ -1077,7 +1084,7 @@ export function createConverterView(container, { showToast }) {
       const [idxStr, field] = el.dataset.lot.split(':');
       const idx = Number(idxStr);
       if (state.stockAvg[idx]) {
-        state.stockAvg[idx][field] = el.value;
+        state.stockAvg[idx][field] = el.dataset.amount === 'true' ? applyIndianAmountFormatting(el) : el.value;
         const lotCostEl = container.querySelector(`#lotCost-${idx}`);
         if (lotCostEl) {
           const qty = Number(state.stockAvg[idx].quantity);
@@ -1096,7 +1103,7 @@ export function createConverterView(container, { showToast }) {
     }
     if (el.dataset.life) {
       const [group, field] = el.dataset.life.split('.');
-      state[group][field] = el.value;
+      state[group][field] = el.dataset.amount === 'true' ? applyIndianAmountFormatting(el) : el.value;
       if (group === 'stockAvgTarget') {
         const solverBox = container.querySelector('#targetAvgSolverBox');
         if (solverBox) solverBox.innerHTML = buildTargetAvgSolverHTML();

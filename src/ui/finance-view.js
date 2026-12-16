@@ -13,8 +13,15 @@ import {
   calculateSplitBill,
   calculateSWP,
 } from '../converters/finance-calculators.js';
-import { formatMaxDecimals as fmt, numberToIndianWords } from '../engine/math-engine.js';
-import { escapeHtml, loadPinnedIds, renderSubViewHeader, renderTileGrid, togglePinnedId } from './dom-helpers.js';
+import { formatIndianInput, formatMaxDecimals as fmt, numberToIndianWords, sanitizeDecimalInput } from '../engine/math-engine.js';
+import {
+  applyIndianAmountFormatting,
+  escapeHtml,
+  loadPinnedIds,
+  renderSubViewHeader,
+  renderTileGrid,
+  togglePinnedId,
+} from './dom-helpers.js';
 
 const PINNED_FIN_KEY = 'miui_calc_pinned_fin_v1';
 
@@ -226,7 +233,7 @@ export function createFinanceView(container) {
         <div class="card">
           <div class="field-row">
             <label class="field-label">Loan Principal</label>
-            <input class="input" type="number" step="any" data-fin="loan.principal" value="${escapeHtml(state.loan.principal)}" />
+            <input class="input" type="text" inputmode="decimal" data-amount="true" data-fin="loan.principal" value="${escapeHtml(formatIndianInput(state.loan.principal))}" />
           </div>
           <div class="field-row-inline">
             <div class="field-row">
@@ -246,11 +253,11 @@ export function createFinanceView(container) {
           <div class="field-row-inline">
             <div class="field-row">
               <label class="field-label">Home Price</label>
-              <input class="input" type="number" step="any" data-fin="mortgage.homePrice" value="${escapeHtml(state.mortgage.homePrice)}" />
+              <input class="input" type="text" inputmode="decimal" data-amount="true" data-fin="mortgage.homePrice" value="${escapeHtml(formatIndianInput(state.mortgage.homePrice))}" />
             </div>
             <div class="field-row">
               <label class="field-label">Down Payment</label>
-              <input class="input" type="number" step="any" data-fin="mortgage.downPayment" value="${escapeHtml(state.mortgage.downPayment)}" />
+              <input class="input" type="text" inputmode="decimal" data-amount="true" data-fin="mortgage.downPayment" value="${escapeHtml(formatIndianInput(state.mortgage.downPayment))}" />
             </div>
           </div>
           <div class="field-row-inline">
@@ -271,11 +278,11 @@ export function createFinanceView(container) {
           <div class="field-row-inline">
             <div class="field-row">
               <label class="field-label">Monthly SIP</label>
-              <input class="input" type="number" step="any" data-fin="sip.monthlyAmount" value="${escapeHtml(state.sip.monthlyAmount)}" />
+              <input class="input" type="text" inputmode="decimal" data-amount="true" data-fin="sip.monthlyAmount" value="${escapeHtml(formatIndianInput(state.sip.monthlyAmount))}" />
             </div>
             <div class="field-row">
               <label class="field-label">Initial Lump Sum</label>
-              <input class="input" type="number" step="any" data-fin="sip.initialLumpSum" value="${escapeHtml(state.sip.initialLumpSum)}" />
+              <input class="input" type="text" inputmode="decimal" data-amount="true" data-fin="sip.initialLumpSum" value="${escapeHtml(formatIndianInput(state.sip.initialLumpSum))}" />
             </div>
           </div>
           <div class="field-row-inline">
@@ -298,7 +305,7 @@ export function createFinanceView(container) {
             </div>
             <div class="field-row">
               <label class="field-label" id="sipStepUpLabel">Annual Step-Up (${state.sip.stepUpType === 'amount' ? 'Amt' : '%'})</label>
-              <input class="input" type="number" step="any" data-fin="sip.stepUpValue" value="${escapeHtml(state.sip.stepUpValue)}" />
+              <input class="input" type="text" inputmode="decimal" data-amount="${state.sip.stepUpType === 'amount' ? 'true' : 'false'}" data-fin="sip.stepUpValue" value="${escapeHtml(state.sip.stepUpType === 'amount' ? formatIndianInput(state.sip.stepUpValue) : state.sip.stepUpValue)}" />
             </div>
           </div>
         </div>
@@ -328,12 +335,12 @@ export function createFinanceView(container) {
         <div class="card">
           <div class="field-row">
             <label class="field-label">Total Investment</label>
-            <input class="input" type="number" step="any" data-fin="swp.principal" value="${escapeHtml(state.swp.principal)}" />
+            <input class="input" type="text" inputmode="decimal" data-amount="true" data-fin="swp.principal" value="${escapeHtml(formatIndianInput(state.swp.principal))}" />
             <div id="swpPrincipalWords" class="stat-label" style="min-height:15px;color:var(--text-secondary);">${escapeHtml(numberToIndianWords(state.swp.principal))}</div>
           </div>
           <div class="field-row">
             <label class="field-label">Monthly Withdrawal</label>
-            <input class="input" type="number" step="any" data-fin="swp.monthlyWithdrawal" value="${escapeHtml(state.swp.monthlyWithdrawal)}" />
+            <input class="input" type="text" inputmode="decimal" data-amount="true" data-fin="swp.monthlyWithdrawal" value="${escapeHtml(formatIndianInput(state.swp.monthlyWithdrawal))}" />
             <div id="swpWithdrawalWords" class="stat-label" style="min-height:15px;color:var(--text-secondary);">${escapeHtml(numberToIndianWords(state.swp.monthlyWithdrawal))}</div>
           </div>
           <div class="field-row-inline">
@@ -356,7 +363,7 @@ export function createFinanceView(container) {
             </div>
             <div class="field-row">
               <label class="field-label" id="swpChangeLabel">Annual +/- (${state.swp.withdrawalChangeType === 'amount' ? 'Amt' : '%'})</label>
-              <input class="input" type="number" step="any" data-fin="swp.withdrawalChangeValue" value="${escapeHtml(state.swp.withdrawalChangeValue)}" />
+              <input class="input" type="text" inputmode="decimal" data-allow-neg="true" data-amount="${state.swp.withdrawalChangeType === 'amount' ? 'true' : 'false'}" data-fin="swp.withdrawalChangeValue" value="${escapeHtml(state.swp.withdrawalChangeType === 'amount' ? formatIndianInput(state.swp.withdrawalChangeValue, true) : state.swp.withdrawalChangeValue)}" />
             </div>
           </div>
           <div class="stat-label" style="color:var(--text-muted);">Optional: positive to increase, negative (e.g. -5 or -2000) to decrease yearly</div>
@@ -367,7 +374,7 @@ export function createFinanceView(container) {
         <div class="card">
           <div class="field-row">
             <label class="field-label">Current Monthly Expense</label>
-            <input class="input" type="number" step="any" data-fin="fire.monthlyExpense" value="${escapeHtml(state.fire.monthlyExpense)}" />
+            <input class="input" type="text" inputmode="decimal" data-amount="true" data-fin="fire.monthlyExpense" value="${escapeHtml(formatIndianInput(state.fire.monthlyExpense))}" />
             <div id="fireExpenseWords" class="stat-label" style="min-height:15px;color:var(--text-secondary);">${escapeHtml(numberToIndianWords(state.fire.monthlyExpense))}</div>
           </div>
           <div class="field-row-inline">
@@ -401,7 +408,7 @@ export function createFinanceView(container) {
         <div class="card">
           <div class="field-row">
             <label class="field-label">${state.investment.mode === 'sip' ? 'Monthly Investment' : 'Total Investment'}</label>
-            <input class="input" type="number" step="any" data-fin="investment.amount" value="${escapeHtml(state.investment.amount)}" />
+            <input class="input" type="text" inputmode="decimal" data-amount="true" data-fin="investment.amount" value="${escapeHtml(formatIndianInput(state.investment.amount))}" />
           </div>
           <div class="field-row-inline">
             <div class="field-row">
@@ -425,7 +432,7 @@ export function createFinanceView(container) {
         <div class="card">
           <div class="field-row">
             <label class="field-label">Amount</label>
-            <input class="input" type="number" step="any" data-fin="gst.amount" value="${escapeHtml(state.gst.amount)}" />
+            <input class="input" type="text" inputmode="decimal" data-amount="true" data-fin="gst.amount" value="${escapeHtml(formatIndianInput(state.gst.amount))}" />
           </div>
           <div class="field-row">
             <label class="field-label">Tax Rate (%)</label>
@@ -441,7 +448,7 @@ export function createFinanceView(container) {
         <div class="card">
           <div class="field-row">
             <label class="field-label">Bill Amount</label>
-            <input class="input" type="number" step="any" data-fin="split.billAmount" value="${escapeHtml(state.split.billAmount)}" />
+            <input class="input" type="text" inputmode="decimal" data-amount="true" data-fin="split.billAmount" value="${escapeHtml(formatIndianInput(state.split.billAmount))}" />
           </div>
           <div class="field-row-inline">
             <div class="field-row">
@@ -571,23 +578,36 @@ export function createFinanceView(container) {
   function updateFinanceField(el) {
     if (!el.dataset.fin) return;
     const [group, field] = el.dataset.fin.split('.');
-    state[group][field] = el.value;
+    const allowNeg = el.dataset.allowNeg === 'true';
+    const val = el.dataset.amount === 'true' ? applyIndianAmountFormatting(el, allowNeg) : sanitizeDecimalInput(el.value, true);
+    state[group][field] = el.tagName === 'SELECT' ? el.value : val;
+
     if (group === 'sip' && field === 'stepUpType') {
       const lbl = container.querySelector('#sipStepUpLabel');
       if (lbl) lbl.textContent = `Annual Step-Up (${el.value === 'amount' ? 'Amt' : '%'})`;
+      const stepEl = container.querySelector('[data-fin="sip.stepUpValue"]');
+      if (stepEl) {
+        stepEl.dataset.amount = el.value === 'amount' ? 'true' : 'false';
+        stepEl.value = el.value === 'amount' ? formatIndianInput(state.sip.stepUpValue) : sanitizeDecimalInput(state.sip.stepUpValue);
+      }
     } else if (group === 'swp') {
       if (field === 'withdrawalChangeType') {
         const lbl = container.querySelector('#swpChangeLabel');
         if (lbl) lbl.textContent = `Annual +/- (${el.value === 'amount' ? 'Amt' : '%'})`;
+        const chgEl = container.querySelector('[data-fin="swp.withdrawalChangeValue"]');
+        if (chgEl) {
+          chgEl.dataset.amount = el.value === 'amount' ? 'true' : 'false';
+          chgEl.value = el.value === 'amount' ? formatIndianInput(state.swp.withdrawalChangeValue, true) : sanitizeDecimalInput(state.swp.withdrawalChangeValue, true);
+        }
       } else {
         const wordsMap = { principal: '#swpPrincipalWords', monthlyWithdrawal: '#swpWithdrawalWords' };
         const wordsSelector = wordsMap[field];
         const wordsEl = wordsSelector ? container.querySelector(wordsSelector) : null;
-        if (wordsEl) wordsEl.textContent = numberToIndianWords(el.value);
+        if (wordsEl) wordsEl.textContent = numberToIndianWords(val);
       }
     } else if (group === 'fire' && field === 'monthlyExpense') {
       const wordsEl = container.querySelector('#fireExpenseWords');
-      if (wordsEl) wordsEl.textContent = numberToIndianWords(el.value);
+      if (wordsEl) wordsEl.textContent = numberToIndianWords(val);
     }
     const box = container.querySelector('#finResultBox');
     if (box) box.innerHTML = renderResultHTML(state.activeTool);

@@ -7,7 +7,7 @@
  */
 
 import { evaluateMultiFormula, evaluateUnitPair, validateFormulaDefinition } from '../engine/formula-engine.js';
-import { formatNumber } from '../engine/math-engine.js';
+import { formatIndianInput, formatNumber } from '../engine/math-engine.js';
 import {
   DEFAULT_FORMULAS,
   deleteFormula,
@@ -18,7 +18,7 @@ import {
   saveFormulas,
   upsertFormula,
 } from '../formulas/custom-store.js';
-import { escapeHtml, renderSubViewHeader } from './dom-helpers.js';
+import { applyIndianAmountFormatting, escapeHtml, renderSubViewHeader } from './dom-helpers.js';
 
 export function createCustomFormulasView(container, { onBackToGrid, showToast, initialFormulaId = null }) {
   const ac = new AbortController();
@@ -224,7 +224,7 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast, i
             <span>${escapeHtml(inp.label || inp.key)} (<code class="input-mono">${escapeHtml(inp.key)}</code>)</span>
             <span>${escapeHtml(inp.unit || '')}</span>
           </label>
-          <input class="input" type="number" step="any" data-var-input="${escapeHtml(inp.key)}" value="${escapeHtml(state.inputValues[inp.key] ?? inp.defaultValue ?? '0')}" />
+          <input class="input" type="text" inputmode="decimal" data-amount="true" data-allow-neg="true" data-var-input="${escapeHtml(inp.key)}" value="${escapeHtml(formatIndianInput(state.inputValues[inp.key] ?? inp.defaultValue ?? '0', true))}" />
         </div>
       `
       )
@@ -590,7 +590,8 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast, i
     (e) => {
     const el = e.target;
     if (el.dataset.varInput) {
-      state.inputValues[el.dataset.varInput] = el.value;
+      state.inputValues[el.dataset.varInput] =
+        el.dataset.amount === 'true' ? applyIndianAmountFormatting(el, true) : el.value;
       const f = getActiveFormula();
       const resBox = container.querySelector('#multiFormulaResults');
       if (f && resBox) {

@@ -1,4 +1,12 @@
-import { evaluateExpression, evaluateLivePreview, formatMaxDecimals, formatNumber, numberToIndianWords } from '../src/engine/math-engine.js';
+import {
+  evaluateExpression,
+  evaluateLivePreview,
+  formatIndianInput,
+  formatMaxDecimals,
+  formatNumber,
+  numberToIndianWords,
+  sanitizeDecimalInput,
+} from '../src/engine/math-engine.js';
 import { evaluateMultiFormula, evaluateUnitPair, validateFormulaDefinition } from '../src/engine/formula-engine.js';
 import { convertNumeralBase, convertUnitValue } from '../src/converters/unit-definitions.js';
 import { DEFAULT_USD_RATES, convertCurrency } from '../src/converters/currency.js';
@@ -398,6 +406,12 @@ const partitioned = partitionPinnedTiles([{ id: 'loan' }, { id: 'sip' }, { id: '
 assertEqual(partitioned.pinned.map((t) => t.id).join(','), 'swp,sip', 'pinned order matches pin sequence');
 assertEqual(partitioned.unpinned.map((t) => t.id).join(','), 'loan', 'unpinned tiles preserved');
 assertEqual(togglePinnedId('k', 'swp', pinStore).join(','), 'sip', 'unpin swp tile');
+
+assertEqual(formatIndianInput('10000000'), '1,00,00,000', 'formatIndianInput 1 crore');
+assertEqual(formatIndianInput('100000.'), '1,00,000.', 'formatIndianInput preserves trailing dot while typing');
+assertEqual(formatIndianInput('100000.05'), '1,00,000.05', 'formatIndianInput preserves decimals');
+assertEqual(formatIndianInput('-50000', true), '-50,000', 'formatIndianInput supports negative');
+assertEqual(sanitizeDecimalInput('1,00,000.50'), '100000.50', 'sanitizeDecimalInput strips commas');
 
 print(`Tests completed: ${passed} passed, ${failed} failed`);
 if (failed > 0) {
