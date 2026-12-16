@@ -1,4 +1,4 @@
-const CACHE_NAME = 'miui-calc-v34';
+const CACHE_NAME = 'miui-calc-v35';
 const APP_SHELL = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const APP_SHELL = [
   './src/ui/converter-view.js',
   './src/ui/finance-view.js',
   './src/ui/custom-formulas-view.js',
+  './src/ui/swp-chart.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-192.png',

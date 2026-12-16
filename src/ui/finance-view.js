@@ -22,6 +22,7 @@ import {
   renderTileGrid,
   togglePinnedId,
 } from './dom-helpers.js';
+import { renderSWPChartHTML } from './swp-chart.js';
 
 const PINNED_FIN_KEY = 'miui_calc_pinned_fin_v1';
 
@@ -61,7 +62,7 @@ export function createFinanceView(container) {
       withdrawalChangeValue: '0',
       withdrawalChangeType: 'percent',
     },
-    swpTab: 'summary', // 'summary' | 'report'
+    swpTab: 'summary', // 'summary' | 'report' | 'graph'
     swpReportFreq: 'yearly', // 'yearly' | 'monthly'
     fire: {
       monthlyExpense: '50000',
@@ -315,15 +316,17 @@ export function createFinanceView(container) {
         <div class="chip-row">
           <button class="chip ${state.swpTab === 'summary' ? 'active' : ''}" data-swp-tab="summary">Calculator</button>
           <button class="chip ${state.swpTab === 'report' ? 'active' : ''}" data-swp-tab="report">SWP Report</button>
+          <button class="chip ${state.swpTab === 'graph' ? 'active' : ''}" data-swp-tab="graph">Graph</button>
         </div>
       `;
-      if (state.swpTab === 'report') {
+      if (state.swpTab === 'report' || state.swpTab === 'graph') {
+        const tabBodyHTML = state.swpTab === 'report' ? renderSWPReportHTML() : renderSWPGraphSection();
         container.innerHTML = `
           <div class="subview">
             ${renderSubViewHeader({ title: meta.name, backAction: 'back-grid' })}
             <div class="subview-body">
               ${swpTabsHTML}
-              ${renderSWPReportHTML()}
+              ${tabBodyHTML}
             </div>
           </div>
         `;
@@ -477,6 +480,71 @@ export function createFinanceView(container) {
     `;
   }
 
+  let lastChartData = null;
+
+  function renderSWPGraphSection() {
+    try {
+      const r = calculateSWP(state.swp);
+      const chart = renderSWPChartHTML(r);
+      lastChartData = chart;
+      return chart.html;
+    } catch (err) {
+      lastChartData = null;
+      return `<div class="status-banner error">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function scrubChartAtClientX(clientX) {
+    if (!lastChartData) return;
+    const svg = container.querySelector('#swpChartSvg');
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+
+    const svgX = ((clientX - rect.left) / rect.width) * 360;
+    const { points } = lastChartData.model;
+    const { balCoords, withCoords } = lastChartData.coords;
+
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < balCoords.length; i++) {
+      const dist = Math.abs(balCoords[i].x - svgX);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+
+    const pt = points[bestIdx];
+    const bc = balCoords[bestIdx];
+    const wc = withCoords[bestIdx];
+
+    const crosshair = svg.querySelector('#swpCrosshair');
+    const dotBal = svg.querySelector('#swpDotBal');
+    const dotWith = svg.querySelector('#swpDotWith');
+    const readout = container.querySelector('#swpInspectReadout');
+
+    if (crosshair) {
+      crosshair.setAttribute('x1', bc.x.toFixed(1));
+      crosshair.setAttribute('x2', bc.x.toFixed(1));
+    }
+    if (dotBal) {
+      dotBal.setAttribute('cx', bc.x.toFixed(1));
+      dotBal.setAttribute('cy', bc.y.toFixed(1));
+    }
+    if (dotWith) {
+      dotWith.setAttribute('cx', wc.x.toFixed(1));
+      dotWith.setAttribute('cy', wc.y.toFixed(1));
+    }
+    if (readout) {
+      readout.innerHTML = `
+        <span class="swp-inspect-yr">${escapeHtml(pt.label)}</span>
+        <span>Bal: <strong>${fmt(pt.balance)}</strong></span>
+        <span>Withdrawn: <strong style="color:var(--success);">${fmt(pt.cumWithdrawn)}</strong></span>
+      `;
+    }
+  }
+
   function renderSWPReportHTML() {
     try {
       const r = calculateSWP(state.swp);
@@ -618,9 +686,21 @@ export function createFinanceView(container) {
     if (e.target.tagName === 'SELECT') updateFinanceField(e.target);
   });
 
+  container.addEventListener('pointerdown', (e) => {
+    const svg = e.target.closest('#swpChartSvg');
+    if (svg) scrubChartAtClientX(e.clientX);
+  });
+
+  container.addEventListener('pointermove', (e) => {
+    const svg = e.target.closest('#swpChartSvg');
+    if (svg && (e.buttons > 0 || e.pointerType === 'mouse')) {
+      scrubChartAtClientX(e.clientX);
+    }
+  });
+
   function handleBack() {
     if (!state.activeTool) return false;
-    if (state.activeTool === 'swp' && state.swpTab === 'report') {
+    if (state.activeTool === 'swp' && state.swpTab !== 'summary') {
       state.swpTab = 'summary';
       render();
       return true;

@@ -248,7 +248,7 @@ function initApp() {
         swipeTracking = false;
         return;
       }
-      if (e.target.closest('input, textarea, select')) {
+      if (e.target.closest('input, textarea, select, #swpChartSvg')) {
         swipeTracking = false;
         return;
       }

@@ -22,6 +22,7 @@ import {
   solveTargetAverage,
 } from '../src/converters/life-calculators.js';
 import { loadPinnedIds, partitionPinnedTiles, togglePinnedId } from '../src/ui/dom-helpers.js';
+import { buildSWPChartModel, formatCompactIndian, renderSWPChartHTML } from '../src/ui/swp-chart.js';
 import {
   calculateFIRECorpus,
   calculateGST,
@@ -412,6 +413,18 @@ assertEqual(formatIndianInput('100000.'), '1,00,000.', 'formatIndianInput preser
 assertEqual(formatIndianInput('100000.05'), '1,00,000.05', 'formatIndianInput preserves decimals');
 assertEqual(formatIndianInput('-50000', true), '-50,000', 'formatIndianInput supports negative');
 assertEqual(sanitizeDecimalInput('1,00,000.50'), '100000.50', 'sanitizeDecimalInput strips commas');
+
+assertEqual(formatCompactIndian(10000000), '1 Cr', 'compact indian 1 Cr');
+assertEqual(formatCompactIndian(250000), '2.5 L', 'compact indian 2.5 L');
+assertEqual(formatCompactIndian(50000), '50 K', 'compact indian 50 K');
+
+const depletedModel = buildSWPChartModel(swpDepleted);
+assertEqual(depletedModel.exhaustionPoint !== null, true, 'SWP chart model captures exhaustion point');
+assertEqual(depletedModel.exhaustionPoint.balance, 0, 'SWP chart exhaustion balance is 0');
+const depletedChart = renderSWPChartHTML(swpDepleted);
+assertEqual(depletedChart.html.includes('Exhausted · 0y 4m'), true, 'SWP chart renders exhaustion badge');
+const sustainedChart = renderSWPChartHTML(swpCagrDefault);
+assertEqual(sustainedChart.html.includes('Sustains all 50 years'), true, 'SWP chart renders sustained banner');
 
 print(`Tests completed: ${passed} passed, ${failed} failed`);
 if (failed > 0) {
