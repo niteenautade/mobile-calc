@@ -197,9 +197,22 @@ function initApp() {
   createFinanceView(document.getElementById('panel-finance'));
 
   const TABS = ['calculator', 'converter', 'finance'];
+  const tabTrack = document.getElementById('tabTrack');
+
+  function setTrackPosition(tabIdx, offsetPx = 0) {
+    const basePct = -tabIdx * (100 / TABS.length);
+    tabTrack.style.transform = offsetPx
+      ? `translate3d(calc(${basePct}% + ${offsetPx}px), 0, 0)`
+      : `translate3d(${basePct}%, 0, 0)`;
+  }
 
   function switchTab(nextTab) {
-    if (!nextTab || nextTab === currentTab || !TABS.includes(nextTab)) return;
+    if (!nextTab || !TABS.includes(nextTab)) return;
+    tabTrack.classList.remove('dragging');
+    const targetIdx = TABS.indexOf(nextTab);
+    setTrackPosition(targetIdx, 0);
+
+    if (nextTab === currentTab) return;
     currentTab = nextTab;
 
     document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -219,12 +232,14 @@ function initApp() {
     if (btn) switchTab(btn.dataset.tab);
   });
 
-  // Swipe left/right across content to switch tabs
+  // Smooth finger-following swipe left/right across content to switch tabs
   const mainContent = document.querySelector('.main-content');
   let touchStartX = 0;
   let touchStartY = 0;
   let touchStartTime = 0;
   let swipeTracking = false;
+  let swipeAxis = null; // 'x' | 'y' | null
+  let lastDx = 0;
 
   mainContent.addEventListener(
     'touchstart',
@@ -237,36 +252,77 @@ function initApp() {
         swipeTracking = false;
         return;
       }
+      const tableWrap = e.target.closest('.report-table-wrap');
+      if (tableWrap && tableWrap.scrollWidth > tableWrap.clientWidth) {
+        swipeTracking = false;
+        return;
+      }
       touchStartX = e.touches[0].clientX;
       touchStartY = e.touches[0].clientY;
       touchStartTime = Date.now();
       swipeTracking = true;
+      swipeAxis = null;
+      lastDx = 0;
     },
     { passive: true }
   );
 
   mainContent.addEventListener(
-    'touchend',
+    'touchmove',
     (e) => {
-      if (!swipeTracking || e.changedTouches.length !== 1) return;
-      swipeTracking = false;
+      if (!swipeTracking || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - touchStartX;
+      const dy = e.touches[0].clientY - touchStartY;
 
-      const touch = e.changedTouches[0];
-      const dx = touch.clientX - touchStartX;
-      const dy = touch.clientY - touchStartY;
-      const dt = Date.now() - touchStartTime;
-
-      if (dt < 600 && Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        const idx = TABS.indexOf(currentTab);
-        if (dx < 0 && idx < TABS.length - 1) {
-          switchTab(TABS[idx + 1]);
-        } else if (dx > 0 && idx > 0) {
-          switchTab(TABS[idx - 1]);
+      if (swipeAxis === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+          swipeAxis = 'x';
+          tabTrack.classList.add('dragging');
+        } else {
+          swipeAxis = 'y';
+          swipeTracking = false;
+          return;
         }
+      }
+
+      if (swipeAxis === 'x') {
+        const idx = TABS.indexOf(currentTab);
+        const atEdge = (idx === 0 && dx > 0) || (idx === TABS.length - 1 && dx < 0);
+        const dampedDx = atEdge ? dx * 0.28 : dx;
+        lastDx = dampedDx;
+        setTrackPosition(idx, dampedDx);
       }
     },
     { passive: true }
   );
+
+  function finishSwipe() {
+    if (!swipeTracking && swipeAxis !== 'x') return;
+    const wasHorizontal = swipeAxis === 'x';
+    swipeTracking = false;
+    swipeAxis = null;
+    if (!wasHorizontal) return;
+
+    tabTrack.classList.remove('dragging');
+    const idx = TABS.indexOf(currentTab);
+    const dt = Date.now() - touchStartTime;
+    const width = mainContent.clientWidth || 360;
+    const isFlick = dt < 380 && Math.abs(lastDx) >= 40;
+    const isPastThreshold = Math.abs(lastDx) >= width * 0.25;
+
+    if ((isFlick || isPastThreshold) && lastDx < 0 && idx < TABS.length - 1) {
+      switchTab(TABS[idx + 1]);
+    } else if ((isFlick || isPastThreshold) && lastDx > 0 && idx > 0) {
+      switchTab(TABS[idx - 1]);
+    } else {
+      setTrackPosition(idx, 0);
+    }
+    lastDx = 0;
+  }
+
+  mainContent.addEventListener('touchend', finishSwipe, { passive: true });
+  mainContent.addEventListener('touchcancel', finishSwipe, { passive: true });
 
   floatingToggleBtn.addEventListener('click', () => {
     const active = appShell.classList.toggle('floating-mode');

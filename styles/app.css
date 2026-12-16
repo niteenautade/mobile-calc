@@ -174,20 +174,31 @@ button {
   flex: 1;
   min-height: 0;
   position: relative;
-  display: flex;
-  flex-direction: column;
+  overflow: hidden;
   touch-action: pan-y;
 }
 
-.tab-panel {
-  display: none;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
+.tab-track {
+  display: flex;
+  width: 300%;
+  height: 100%;
+  transform: translate3d(0%, 0, 0);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
-.tab-panel.active {
+.tab-track.dragging {
+  transition: none;
+}
+
+.tab-panel {
   display: flex;
+  flex: 0 0 33.333333%;
+  width: 33.333333%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
 }
 
 /* ================= CALCULATOR VIEW ================= */
