@@ -193,8 +193,8 @@ function initApp() {
     onOpenHistory: openHistory,
   });
 
-  createConverterView(document.getElementById('panel-converter'), { showToast });
-  createFinanceView(document.getElementById('panel-finance'));
+  const converterView = createConverterView(document.getElementById('panel-converter'), { showToast });
+  const financeView = createFinanceView(document.getElementById('panel-finance'));
 
   const TABS = ['calculator', 'converter', 'finance'];
   const tabTrack = document.getElementById('tabTrack');
@@ -372,12 +372,50 @@ function initApp() {
   appShell.addEventListener(
     'pointerdown',
     (e) => {
+      ensureBackGuard();
       const target = e.target.closest('button, .unit-card, .history-row, .peek-item');
       if (!target || target.disabled) return;
       triggerHaptic(target.classList.contains('equals') ? 14 : 9);
     },
     { passive: true }
   );
+
+  function ensureBackGuard() {
+    try {
+      if (!window.history.state || !window.history.state.__miuiGuard) {
+        window.history.pushState({ __miuiGuard: true }, '', window.location.href);
+      }
+    } catch {
+      // Ignore in restricted contexts
+    }
+  }
+
+  function handleBackNavigation() {
+    if (settingsDrawer.classList.contains('open')) {
+      closeSettings();
+      return true;
+    }
+    if (historyDrawer.classList.contains('open')) {
+      closeHistory();
+      return true;
+    }
+    if (currentTab === 'converter' && converterView.handleBack()) {
+      return true;
+    }
+    if (currentTab === 'finance' && financeView.handleBack()) {
+      return true;
+    }
+    if (currentTab !== 'calculator') {
+      switchTab('calculator');
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener('popstate', () => {
+    handleBackNavigation();
+    ensureBackGuard();
+  });
 
   document.addEventListener('keydown', (e) => {
     const modalOpen = historyDrawer.classList.contains('open') || settingsDrawer.classList.contains('open');
@@ -394,6 +432,8 @@ function initApp() {
     cleanUrl.searchParams.delete('_cb');
     window.history.replaceState(null, '', cleanUrl.toString());
   }
+
+  ensureBackGuard();
 
   applyTheme(initialTheme);
   applyHaptic(hapticEnabled);

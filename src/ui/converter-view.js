@@ -1177,6 +1177,16 @@ export function createConverterView(container, { showToast }) {
     }
   }
 
+  function handleBack() {
+    if (!state.activeTool) return false;
+    if (isCustomControlled() && customFormulasController?.handleBack()) {
+      return true;
+    }
+    state.activeTool = null;
+    render();
+    return true;
+  }
+
   render();
-  return { render };
+  return { render, handleBack };
 }

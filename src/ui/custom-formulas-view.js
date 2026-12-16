@@ -723,11 +723,34 @@ export function createCustomFormulasView(container, { onBackToGrid, showToast, i
     }
   }
 
+  function handleBack() {
+    if (state.screen === 'import') {
+      state.screen = 'list';
+      render();
+      return true;
+    }
+    if (state.screen === 'edit') {
+      if (state.activeId && state.formulas.some((f) => f.id === state.activeId)) {
+        state.screen = 'run';
+      } else {
+        state.screen = 'list';
+      }
+      render();
+      return true;
+    }
+    if (state.screen === 'run' && !state.openedDirect) {
+      state.screen = 'list';
+      render();
+      return true;
+    }
+    return false;
+  }
+
   if (initialFormulaId && state.formulas.some((f) => f.id === initialFormulaId)) {
     state.openedDirect = true;
     openRun(initialFormulaId);
   } else {
     render();
   }
-  return { render, destroy: () => ac.abort() };
+  return { render, handleBack, destroy: () => ac.abort() };
 }

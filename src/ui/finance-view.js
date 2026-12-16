@@ -618,6 +618,18 @@ export function createFinanceView(container) {
     if (e.target.tagName === 'SELECT') updateFinanceField(e.target);
   });
 
+  function handleBack() {
+    if (!state.activeTool) return false;
+    if (state.activeTool === 'swp' && state.swpTab === 'report') {
+      state.swpTab = 'summary';
+      render();
+      return true;
+    }
+    state.activeTool = null;
+    render();
+    return true;
+  }
+
   render();
-  return { render };
+  return { render, handleBack };
 }
