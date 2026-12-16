@@ -10,7 +10,9 @@ import {
   calculatePercentage,
   calculateStockAverage,
 } from '../src/converters/life-calculators.js';
+import { loadPinnedIds, partitionPinnedTiles, togglePinnedId } from '../src/ui/dom-helpers.js';
 import {
+  calculateFIRECorpus,
   calculateGST,
   calculateInvestment,
   calculateLoan,
@@ -264,6 +266,32 @@ assertApprox(swpCagrDefault.finalValue, 1372430610.26, 1, 'SWP default 1Cr/50k/1
 assertEqual(swpCagrDefault.yearlySchedule.length, 50, 'SWP 50y yearly schedule has 50 rows');
 assertEqual(swpCagrDefault.monthlySchedule.length, 600, 'SWP 50y monthly schedule has 600 rows');
 assertEqual(swpCagrDefault.yearlySchedule[49].closing, swpCagrDefault.finalValue, 'SWP yearly final closing matches finalValue');
+const fireZero = calculateFIRECorpus({
+  monthlyExpense: 50000,
+  yearsToGoal: 0,
+  retirementYears: 10,
+  annualReturn: 0,
+  inflationPct: 0,
+});
+assertEqual(fireZero.requiredCorpus, 6000000, 'FIRE 0% return/inflation exact sum');
+assertEqual(fireZero.monthlySipNeeded, 0, 'FIRE with 0 years to goal needs 0 monthly SIP');
+const fireTest = calculateFIRECorpus({
+  monthlyExpense: 50000,
+  yearsToGoal: 10,
+  retirementYears: 30,
+  annualReturn: 12,
+  inflationPct: 6,
+});
+assertEqual(fireTest.requiredCorpus > 0 && fireTest.monthlySipNeeded > 0, true, 'FIRE computes positive corpus & SIP');
+const fireSwpVerify = calculateSWP({
+  principal: fireTest.requiredCorpus,
+  monthlyWithdrawal: fireTest.monthlyExpenseAtGoal,
+  annualReturn: 12,
+  years: 30,
+  withdrawalChangeValue: 6,
+  withdrawalChangeType: 'percent',
+});
+assertApprox(fireSwpVerify.finalValue, 0, 1, 'FIRE corpus sustains exact 30yr inflation-adjusted SWP');
 const swpNominal = calculateSWP({ principal: 10000000, monthlyWithdrawal: 50000, annualReturn: 12, years: 50, compounding: 'nominal' });
 assertApprox(swpNominal.finalValue, 1962916985, 1, 'SWP 1Cr/50k/12%/50y nominal r/12');
 const swpIncAmt = calculateSWP({
@@ -308,6 +336,20 @@ assertEqual(numberToIndianWords('150000'), 'One Lakh Fifty Thousand', 'words: 1,
 assertEqual(numberToIndianWords('25000000'), 'Two Crore Fifty Lakh', 'words: 2,50,00,000');
 assertEqual(numberToIndianWords('1234.56'), 'One Thousand Two Hundred Thirty Four Point Five Six', 'words: decimal');
 assertEqual(numberToIndianWords(''), '', 'words: empty input');
+
+// Pin / Favorite tiles helper tests
+const pinMap = new Map();
+const pinStore = {
+  getItem: (k) => (pinMap.has(k) ? pinMap.get(k) : null),
+  setItem: (k, v) => pinMap.set(k, v),
+};
+assertEqual(loadPinnedIds('k', pinStore).length, 0, 'initially no pinned tiles');
+assertEqual(togglePinnedId('k', 'swp', pinStore).join(','), 'swp', 'pin swp tile');
+assertEqual(togglePinnedId('k', 'sip', pinStore).join(','), 'swp,sip', 'pin sip tile');
+const partitioned = partitionPinnedTiles([{ id: 'loan' }, { id: 'sip' }, { id: 'swp' }], ['swp', 'sip']);
+assertEqual(partitioned.pinned.map((t) => t.id).join(','), 'swp,sip', 'pinned order matches pin sequence');
+assertEqual(partitioned.unpinned.map((t) => t.id).join(','), 'loan', 'unpinned tiles preserved');
+assertEqual(togglePinnedId('k', 'swp', pinStore).join(','), 'sip', 'unpin swp tile');
 
 print(`Tests completed: ${passed} passed, ${failed} failed`);
 if (failed > 0) {

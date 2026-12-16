@@ -22,3 +22,90 @@ export function renderSubViewHeader({ title, backAction, rightHtml = '' }) {
     </div>
   `;
 }
+
+function getSafeStorage(override) {
+  if (override) return override;
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadPinnedIds(storageKey, storage) {
+  const store = getSafeStorage(storage);
+  if (!store) return [];
+  try {
+    const raw = store.getItem(storageKey);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function togglePinnedId(storageKey, id, storage) {
+  const current = loadPinnedIds(storageKey, storage);
+  const exists = current.includes(id);
+  const next = exists ? current.filter((x) => x !== id) : [...current, id];
+  const store = getSafeStorage(storage);
+  if (store) {
+    try {
+      store.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function partitionPinnedTiles(tiles, pinnedIds) {
+  const pinOrder = new Map(pinnedIds.map((id, idx) => [id, idx]));
+  const pinned = tiles
+    .filter((t) => pinOrder.has(t.id))
+    .sort((a, b) => pinOrder.get(a.id) - pinOrder.get(b.id));
+  const unpinned = tiles.filter((t) => !pinOrder.has(t.id));
+  return { pinned, unpinned };
+}
+
+const STAR_OUTLINE =
+  '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+const STAR_FILLED =
+  '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+
+export function renderTileGrid({ tiles, pinnedIds, openAttr, icons, unpinnedTitle }) {
+  const { pinned, unpinned } = partitionPinnedTiles(tiles, pinnedIds);
+
+  const renderCard = (t, isPinned) => `
+    <div class="tile-card">
+      <button class="tile-btn ${t.featured ? 'featured' : ''}" ${openAttr}="${escapeHtml(t.id)}">
+        ${t.badge ? `<span class="tile-badge">${escapeHtml(t.badge)}</span>` : ''}
+        <div class="tile-icon">${icons[t.icon]}</div>
+        <span class="tile-name">${escapeHtml(t.name)}</span>
+      </button>
+      <button
+        type="button"
+        class="tile-pin-btn ${isPinned ? 'pinned' : ''}"
+        data-pin-id="${escapeHtml(t.id)}"
+        title="${isPinned ? 'Unpin' : 'Pin to top'}"
+        aria-label="${isPinned ? `Unpin ${escapeHtml(t.name)}` : `Pin ${escapeHtml(t.name)}`}"
+        aria-pressed="${isPinned ? 'true' : 'false'}"
+      >${isPinned ? STAR_FILLED : STAR_OUTLINE}</button>
+    </div>
+  `;
+
+  let html = '';
+  if (pinned.length > 0) {
+    html += `
+      <div class="section-label">Pinned</div>
+      <div class="converter-grid">${pinned.map((t) => renderCard(t, true)).join('')}</div>
+    `;
+  }
+  if (unpinned.length > 0) {
+    html += `
+      <div class="section-label">${escapeHtml(pinned.length > 0 ? `More ${unpinnedTitle}` : unpinnedTitle)}</div>
+      <div class="converter-grid">${unpinned.map((t) => renderCard(t, false)).join('')}</div>
+    `;
+  }
+  return `<div class="scroll-view">${html}</div>`;
+}

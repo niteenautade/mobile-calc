@@ -4,6 +4,7 @@
  */
 
 import {
+  calculateFIRECorpus,
   calculateGST,
   calculateInvestment,
   calculateLoan,
@@ -13,11 +14,14 @@ import {
   calculateSWP,
 } from '../converters/finance-calculators.js';
 import { formatMaxDecimals as fmt, numberToIndianWords } from '../engine/math-engine.js';
-import { escapeHtml, renderSubViewHeader } from './dom-helpers.js';
+import { escapeHtml, loadPinnedIds, renderSubViewHeader, renderTileGrid, togglePinnedId } from './dom-helpers.js';
+
+const PINNED_FIN_KEY = 'miui_calc_pinned_fin_v1';
 
 const FINANCE_TILES = [
   { id: 'sip', name: 'SIP', icon: 'sip' },
   { id: 'swp', name: 'SWP', icon: 'swp' },
+  { id: 'fire', name: 'FIRE / Corpus', icon: 'fire' },
   { id: 'loan', name: 'Loan / EMI', icon: 'loan' },
   { id: 'mortgage', name: 'Mortgage', icon: 'home' },
   { id: 'investment', name: 'Investment', icon: 'invest' },
@@ -28,6 +32,7 @@ const FINANCE_TILES = [
 const FIN_ICONS = {
   sip: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>',
   swp: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 17 14 10 10 14 3 7"/><polyline points="15 17 21 17 21 11"/></svg>',
+  fire: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c.5 4.5-3 6.5-3 10a5 5 0 0 0 10 0c0-3-2-5.5-3-7 0 2-1 3-2 3s-1.5-2-2-6z"/></svg>',
   loan: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
   home: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>',
   invest: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg>',
@@ -51,6 +56,14 @@ export function createFinanceView(container) {
     },
     swpTab: 'summary', // 'summary' | 'report'
     swpReportFreq: 'yearly', // 'yearly' | 'monthly'
+    fire: {
+      monthlyExpense: '50000',
+      yearsToGoal: '10',
+      retirementYears: '30',
+      annualReturn: '12',
+      inflationPct: '6',
+    },
+    pinnedIds: loadPinnedIds(PINNED_FIN_KEY),
     investment: { mode: 'sip', amount: '5000', annualReturn: '12', years: '10' },
     gst: { amount: '1000', ratePct: '18', inclusive: false },
     split: { billAmount: '120', tipPct: '15', people: '4' },
@@ -134,6 +147,23 @@ export function createFinanceView(container) {
             <div class="stat-box"><span class="stat-label">Total Investment</span><span class="stat-value">${fmt(r.principal)}</span></div>
             <div class="stat-box"><span class="stat-label">Total Withdrawn</span><span class="stat-value">${fmt(r.totalWithdrawn)}</span></div>
             <div class="stat-box" style="grid-column: span 2;"><span class="stat-label">Net Return Earned</span><span class="stat-value" style="color:var(--success);">${fmt(r.totalGain)}</span></div>
+          </div>
+        `;
+      }
+      if (toolId === 'fire') {
+        const r = calculateFIRECorpus(state.fire);
+        const roundedCorpus = Math.round((r.requiredCorpus + 1e-12) * 100) / 100;
+        return `
+          <div class="result-hero">
+            <div class="result-hero-label">Required FIRE Corpus</div>
+            <div class="result-hero-value">${fmt(r.requiredCorpus)}</div>
+            <div class="stat-label" style="color:var(--text-secondary);">${escapeHtml(numberToIndianWords(roundedCorpus))}</div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box"><span class="stat-label">Monthly Expense at Goal</span><span class="stat-value">${fmt(r.monthlyExpenseAtGoal)}</span></div>
+            <div class="stat-box"><span class="stat-label">${r.goalMonths > 0 ? 'Monthly SIP Needed' : 'Classic 25× (Today)'}</span><span class="stat-value" style="color:var(--accent);">${fmt(r.goalMonths > 0 ? r.monthlySipNeeded : r.classic25xToday)}</span></div>
+            <div class="stat-box"><span class="stat-label">Total Payouts</span><span class="stat-value">${fmt(r.totalWithdrawn)}</span></div>
+            <div class="stat-box"><span class="stat-label">25× Rule (Today)</span><span class="stat-value">${fmt(r.classic25xToday)}</span></div>
           </div>
         `;
       }
@@ -332,6 +362,36 @@ export function createFinanceView(container) {
           <div class="stat-label" style="color:var(--text-muted);">Optional: positive to increase, negative (e.g. -5 or -2000) to decrease yearly</div>
         </div>
       `;
+    } else if (toolId === 'fire') {
+      formHTML = `
+        <div class="card">
+          <div class="field-row">
+            <label class="field-label">Current Monthly Expense</label>
+            <input class="input" type="number" step="any" data-fin="fire.monthlyExpense" value="${escapeHtml(state.fire.monthlyExpense)}" />
+            <div id="fireExpenseWords" class="stat-label" style="min-height:15px;color:var(--text-secondary);">${escapeHtml(numberToIndianWords(state.fire.monthlyExpense))}</div>
+          </div>
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Years to Goal</label>
+              <input class="input" type="number" step="any" data-fin="fire.yearsToGoal" value="${escapeHtml(state.fire.yearsToGoal)}" />
+            </div>
+            <div class="field-row">
+              <label class="field-label">Sustain For (Years)</label>
+              <input class="input" type="number" step="any" data-fin="fire.retirementYears" value="${escapeHtml(state.fire.retirementYears)}" />
+            </div>
+          </div>
+          <div class="field-row-inline">
+            <div class="field-row">
+              <label class="field-label">Expected Return (% / yr)</label>
+              <input class="input" type="number" step="any" data-fin="fire.annualReturn" value="${escapeHtml(state.fire.annualReturn)}" />
+            </div>
+            <div class="field-row">
+              <label class="field-label">Inflation (% / yr)</label>
+              <input class="input" type="number" step="any" data-fin="fire.inflationPct" value="${escapeHtml(state.fire.inflationPct)}" />
+            </div>
+          </div>
+        </div>
+      `;
     } else if (toolId === 'investment') {
       formHTML = `
         <div class="chip-row">
@@ -462,28 +522,27 @@ export function createFinanceView(container) {
 
   function render() {
     if (!state.activeTool) {
-      const tiles = FINANCE_TILES.map(
-        (t) => `
-        <button class="tile-btn" data-open-fin="${t.id}">
-          <div class="tile-icon">${FIN_ICONS[t.icon]}</div>
-          <span class="tile-name">${escapeHtml(t.name)}</span>
-        </button>
-      `
-      ).join('');
-      container.innerHTML = `
-        <div class="scroll-view">
-          <div class="section-label">Finance & Billing</div>
-          <div class="converter-grid">${tiles}</div>
-        </div>
-      `;
+      container.innerHTML = renderTileGrid({
+        tiles: FINANCE_TILES,
+        pinnedIds: state.pinnedIds,
+        openAttr: 'data-open-fin',
+        icons: FIN_ICONS,
+        unpinnedTitle: 'Finance & Billing',
+      });
       return;
     }
     renderTool(state.activeTool);
   }
 
   container.addEventListener('click', (e) => {
-    const target = e.target.closest('[data-open-fin], [data-action], [data-inv-mode], [data-gst-inc], [data-gst-rate], [data-swp-tab], [data-swp-freq]');
+    const target = e.target.closest('[data-pin-id], [data-open-fin], [data-action], [data-inv-mode], [data-gst-inc], [data-gst-rate], [data-swp-tab], [data-swp-freq]');
     if (!target) return;
+
+    if (target.dataset.pinId) {
+      state.pinnedIds = togglePinnedId(PINNED_FIN_KEY, target.dataset.pinId);
+      render();
+      return;
+    }
 
     if (target.dataset.openFin) {
       state.activeTool = target.dataset.openFin;
@@ -526,6 +585,9 @@ export function createFinanceView(container) {
         const wordsEl = wordsSelector ? container.querySelector(wordsSelector) : null;
         if (wordsEl) wordsEl.textContent = numberToIndianWords(el.value);
       }
+    } else if (group === 'fire' && field === 'monthlyExpense') {
+      const wordsEl = container.querySelector('#fireExpenseWords');
+      if (wordsEl) wordsEl.textContent = numberToIndianWords(el.value);
     }
     const box = container.querySelector('#finResultBox');
     if (box) box.innerHTML = renderResultHTML(state.activeTool);

@@ -9,8 +9,18 @@ import { escapeHtml } from './ui/dom-helpers.js';
 import { createFinanceView } from './ui/finance-view.js';
 
 const THEME_STORAGE_KEY = 'miui_calc_theme_v1';
+const HAPTIC_STORAGE_KEY = 'miui_calc_haptic_v1';
 const HISTORY_STORAGE_KEY = 'miui_calc_history_v1';
 const THEMES = ['auto', 'light', 'dark'];
+
+function loadHaptic() {
+  try {
+    const val = localStorage.getItem(HAPTIC_STORAGE_KEY);
+    return val === null ? true : val === 'true';
+  } catch {
+    return true;
+  }
+}
 
 function loadTheme() {
   try {
@@ -55,8 +65,32 @@ function initApp() {
 
   let currentTab = 'calculator';
   const initialTheme = loadTheme();
+  let hapticEnabled = loadHaptic();
   let history = loadHistory();
   let toastTimer = null;
+
+  function triggerHaptic(ms = 10) {
+    if (!hapticEnabled) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(ms);
+      } catch {
+        // Ignore if blocked by browser
+      }
+    }
+  }
+
+  function applyHaptic(enabled) {
+    hapticEnabled = Boolean(enabled);
+    document.querySelectorAll('[data-set-haptic]').forEach((chip) => {
+      chip.classList.toggle('active', (chip.dataset.setHaptic === 'true') === hapticEnabled);
+    });
+    try {
+      localStorage.setItem(HAPTIC_STORAGE_KEY, String(hapticEnabled));
+    } catch {
+      // Ignore
+    }
+  }
 
   function applyTheme(mode) {
     document.documentElement.setAttribute('data-theme', mode);
@@ -263,13 +297,31 @@ function initApp() {
   closeSettingsBtn.addEventListener('click', closeSettings);
   settingsDrawer.addEventListener('click', (e) => {
     if (e.target === settingsDrawer) closeSettings();
-    const chip = e.target.closest('[data-set-theme]');
-    if (chip) {
-      applyTheme(chip.dataset.setTheme);
-      showToast(`Theme: ${chip.dataset.setTheme.charAt(0).toUpperCase() + chip.dataset.setTheme.slice(1)}`);
+    const themeChip = e.target.closest('[data-set-theme]');
+    if (themeChip) {
+      applyTheme(themeChip.dataset.setTheme);
+      showToast(`Theme: ${themeChip.dataset.setTheme.charAt(0).toUpperCase() + themeChip.dataset.setTheme.slice(1)}`);
+      return;
+    }
+    const hapticChip = e.target.closest('[data-set-haptic]');
+    if (hapticChip) {
+      const enabled = hapticChip.dataset.setHaptic === 'true';
+      applyHaptic(enabled);
+      if (enabled) triggerHaptic(14);
+      showToast(`Haptic feedback: ${enabled ? 'On' : 'Off'}`);
     }
   });
   clearCacheRefreshBtn.addEventListener('click', clearUiCacheAndRefresh);
+
+  appShell.addEventListener(
+    'pointerdown',
+    (e) => {
+      const target = e.target.closest('button, .unit-card, .history-row, .peek-item');
+      if (!target || target.disabled) return;
+      triggerHaptic(target.classList.contains('equals') ? 14 : 9);
+    },
+    { passive: true }
+  );
 
   document.addEventListener('keydown', (e) => {
     const modalOpen = historyDrawer.classList.contains('open') || settingsDrawer.classList.contains('open');
@@ -284,10 +336,11 @@ function initApp() {
   if (window.location.search.includes('_cb=')) {
     const cleanUrl = new URL(window.location.href);
     cleanUrl.searchParams.delete('_cb');
-    history.replaceState(null, '', cleanUrl.toString());
+    window.history.replaceState(null, '', cleanUrl.toString());
   }
 
   applyTheme(initialTheme);
+  applyHaptic(hapticEnabled);
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker

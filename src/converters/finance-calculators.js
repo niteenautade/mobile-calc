@@ -272,6 +272,72 @@ export function calculateSWP({
   };
 }
 
+export function calculateFIRECorpus({
+  monthlyExpense,
+  yearsToGoal = 0,
+  retirementYears = 30,
+  annualReturn = 12,
+  inflationPct = 6,
+}) {
+  const expense = Number(monthlyExpense);
+  const goalYrs = Number(yearsToGoal);
+  const retYrs = Number(retirementYears);
+  const rAnnual = Number(annualReturn);
+  const infAnnual = Number(inflationPct);
+
+  if (
+    !Number.isFinite(expense) ||
+    expense <= 0 ||
+    !Number.isFinite(goalYrs) ||
+    goalYrs < 0 ||
+    !Number.isFinite(retYrs) ||
+    retYrs <= 0 ||
+    !Number.isFinite(rAnnual) ||
+    rAnnual < 0 ||
+    !Number.isFinite(infAnnual) ||
+    infAnnual < 0
+  ) {
+    throw new Error('Enter positive expense & retirement duration, and non-negative years, return, & inflation');
+  }
+
+  const infRate = infAnnual / 100;
+  const rMonthly = Math.pow(1 + rAnnual / 100, 1 / 12) - 1;
+  const monthlyExpenseAtGoal = expense * Math.pow(1 + infRate, goalYrs);
+
+  const retMonths = Math.round(retYrs * 12);
+  let requiredCorpus = 0;
+  let totalWithdrawn = 0;
+  let discountFactor = 1;
+
+  // Present value at goal start of inflation-adjusted monthly withdrawals (matches SWP yearly step-up)
+  for (let m = 1; m <= retMonths; m++) {
+    const yearIndex = Math.floor((m - 1) / 12);
+    const wm = monthlyExpenseAtGoal * Math.pow(1 + infRate, yearIndex);
+    discountFactor *= 1 + rMonthly;
+    requiredCorpus += wm / discountFactor;
+    totalWithdrawn += wm;
+  }
+
+  let monthlySipNeeded = 0;
+  const goalMonths = Math.round(goalYrs * 12);
+  if (goalMonths > 0) {
+    if (rMonthly === 0) {
+      monthlySipNeeded = requiredCorpus / goalMonths;
+    } else {
+      monthlySipNeeded = requiredCorpus / (((Math.pow(1 + rMonthly, goalMonths) - 1) / rMonthly) * (1 + rMonthly));
+    }
+  }
+
+  return {
+    requiredCorpus: cleanFloat(requiredCorpus),
+    monthlyExpenseAtGoal: cleanFloat(monthlyExpenseAtGoal),
+    monthlySipNeeded: cleanFloat(monthlySipNeeded),
+    totalWithdrawn: cleanFloat(totalWithdrawn),
+    classic25xToday: cleanFloat(expense * 12 * 25),
+    goalMonths,
+  };
+}
+
 export function calculateGST({ amount, ratePct, inclusive = false }) {
   const amt = Number(amount);
   const rate = Number(ratePct);

@@ -19,7 +19,9 @@ import {
 import { NUMERAL_BASES, UNIT_CATEGORIES, convertNumeralBase, convertUnitValue, formatConvertedValue } from '../converters/unit-definitions.js';
 import { formatMaxDecimals, formatNumber } from '../engine/math-engine.js';
 import { createCustomFormulasView } from './custom-formulas-view.js';
-import { escapeHtml, renderSubViewHeader } from './dom-helpers.js';
+import { escapeHtml, loadPinnedIds, renderSubViewHeader, renderTileGrid, togglePinnedId } from './dom-helpers.js';
+
+const PINNED_CONV_KEY = 'miui_calc_pinned_conv_v1';
 
 const CONVERTER_TILES = [
   { id: 'custom', name: 'Custom Formulas', featured: true, badge: 'NEW', icon: 'fx' },
@@ -103,27 +105,19 @@ export function createConverterView(container, { showToast }) {
       { quantity: '100', price: '200' },
       { quantity: '50', price: '150' },
     ],
+    pinnedIds: loadPinnedIds(PINNED_CONV_KEY),
   };
 
   let customFormulasController = null;
 
   function renderGrid() {
-    const tiles = CONVERTER_TILES.map(
-      (t) => `
-      <button class="tile-btn ${t.featured ? 'featured' : ''}" data-open-tool="${t.id}">
-        ${t.badge ? `<span class="tile-badge">${t.badge}</span>` : ''}
-        <div class="tile-icon">${ICONS[t.icon]}</div>
-        <span class="tile-name">${escapeHtml(t.name)}</span>
-      </button>
-    `
-    ).join('');
-
-    container.innerHTML = `
-      <div class="scroll-view">
-        <div class="section-label">Converters & Programmable Formulas</div>
-        <div class="converter-grid">${tiles}</div>
-      </div>
-    `;
+    container.innerHTML = renderTileGrid({
+      tiles: CONVERTER_TILES,
+      pinnedIds: state.pinnedIds,
+      openAttr: 'data-open-tool',
+      icons: ICONS,
+      unpinnedTitle: 'Converters & Programmable Formulas',
+    });
   }
 
   function renderUnitTool(catId) {
@@ -693,8 +687,14 @@ export function createConverterView(container, { showToast }) {
   container.addEventListener('click', async (e) => {
     if (isCustomControlled()) return; // Handled by customFormulasController
 
-    const target = e.target.closest('[data-open-tool], [data-action], [data-unit-row], [data-ukey], [data-num-row], [data-nkey], [data-curr-row], [data-rkey], [data-cmd], [data-bmi-sys], [data-pct-mode], [data-rm-lot]');
+    const target = e.target.closest('[data-pin-id], [data-open-tool], [data-action], [data-unit-row], [data-ukey], [data-num-row], [data-nkey], [data-curr-row], [data-rkey], [data-cmd], [data-bmi-sys], [data-pct-mode], [data-rm-lot]');
     if (!target) return;
+
+    if (target.dataset.pinId) {
+      state.pinnedIds = togglePinnedId(PINNED_CONV_KEY, target.dataset.pinId);
+      render();
+      return;
+    }
 
     if (target.dataset.rmLot !== undefined) {
       const idx = Number(target.dataset.rmLot);

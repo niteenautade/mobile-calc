@@ -516,6 +516,50 @@ button {
   gap: 10px;
 }
 
+.tile-card {
+  position: relative;
+  display: flex;
+}
+
+.tile-card .tile-btn {
+  width: 100%;
+}
+
+.tile-pin-btn {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  opacity: 0.45;
+  z-index: 2;
+  transition: opacity var(--transition-fast), color var(--transition-fast), background var(--transition-fast), transform var(--transition-fast);
+}
+
+.tile-card:hover .tile-pin-btn,
+.tile-pin-btn.pinned {
+  opacity: 1;
+}
+
+.tile-pin-btn:hover {
+  background: var(--bg-key-fn);
+  color: var(--text-primary);
+}
+
+.tile-pin-btn.pinned {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tile-pin-btn:active {
+  transform: scale(0.88);
+}
+
 .tile-btn {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
