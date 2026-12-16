@@ -5,27 +5,34 @@ A Xiaomi HyperOS / MIUI-styled Calculator **Progressive Web App (PWA)** built wi
 ## Features
 
 ### Calculator
-- **Basic & Scientific Modes (`⇄`):** Full expression input with live preview, `AC`/`C`, `⌫`, MIUI-style `%` semantics (`100 + 10% = 110`), `2nd` functions, `DEG`/`RAD` toggle, trig/inverse trig, `lg`, `ln`, `xʸ`, `√x`/`x²`, `x!`, `1/x`, `π`, `e`, and desktop keyboard shortcuts.
+- **Basic & Scientific Modes (`⇄`):** Bold Xiaomi HyperOS display & keypad, live expression preview, `AC`/`C`, `⌫`, MIUI-style `%` semantics (`100 + 10% = 110`), `2nd` functions, `DEG`/`RAD` toggle, trig/inverse trig, `lg`, `ln`, `xʸ`, `√x`/`x²`, `x!`, `1/x`, `π`, `e`, and desktop keyboard shortcuts.
 - **History & Floating View:** Inline peek history, slide-up History drawer (tap to reuse any result), and a desktop compact/floating window toggle.
-- **Swipe Navigation:** Swipe left/right across the content area to switch between **Calculator**, **Converter**, and **Finance** tabs.
+- **Smooth Swipe Navigation:** Finger-following horizontal carousel swipe across the content area to switch between **Calculator**, **Converter**, and **Finance** tabs.
 
-### Converters & Programmable Custom Formulas
+### Stock Trading, Converters & Programmable Custom Formulas
+- **Pin / Favorite Tiles:** Star any Converter or Finance tile to pin it into a dedicated **Pinned** section at the top.
+- **Stock Trading (Top Category):**
+  - **Stock Target:** Inbuilt editable preset (`x * 1.0314`, `1.035`, `1.04`, `1.0471`, `1.05`, `1.0628`).
+  - **Stock Average + Target Average Solver:** Weighted average across multiple buy lots, plus a solver showing exact additional shares to buy at market price to reach a target average.
+  - **Position & R:R:** Capital, Risk %, Entry, Stop-Loss, and Target (Long & Short) → exact share quantity, capital needed, max loss, expected profit, and `1 : R` ratio.
+  - **Equity Brokerage (India):** Delivery (CNC) & Intraday (MIS) calculator estimating brokerage, STT, NSE exchange transaction charges, SEBI fee, stamp duty, 18% GST, optional ₹15.34 CDSL DP charge, net P&L, and exact break-even sell price.
 - **Standard Unit & Numeral Converters:** Length, Area, Volume, Mass, Temperature (`°C`, `°F`, `K`, `°R`, `°Ré`), Speed, Time, Data, and Numeral System (`BIN`, `OCT`, `DEC`, `HEX` with base-aware keypad).
 - **Currency & Life Tools:** Currency (offline fallback rates, optional live refresh, manual rate override), BMI, Age, Date Difference, Discount, and Percentage.
 - **Custom Formulas (Programmable Converter):**
   - **Multi-Variable Formula Cards:** Define named input variables and multiple chained output formulas (with uniform output cards and `⋮⋮` pointer drag-and-drop reordering in the editor).
   - **2-Way Custom Unit Pairs:** Define custom `Unit A ↔ Unit B` converters with forward `f(x)` and inverse `g(x)` expressions.
-  - **Inbuilt Editable Presets:** Includes **Stock Target Price** (`x * 1.0314`, `1.035`, `1.04`, `1.0471`, `1.05`, `1.0628` — also accessible directly from the Converter grid), **Ohm's Law & Power**, **Compound Growth**, **Fuel Economy (`km/L ↔ mpg`)**, and **Pressure (`PSI ↔ Bar`)**.
+  - **Inbuilt Editable Presets:** **Stock Target Price**, **Ohm's Law & Power**, **Compound Growth**, **Fuel Economy (`km/L ↔ mpg`)**, and **Pressure (`PSI ↔ Bar`)**.
   - **Safe Parser & Portability:** Custom recursive-descent math parser (never uses `eval()`), `localStorage` persistence, and **JSON Export / Import**.
 
 ### Finance Calculators
-All Finance results format up to **2 decimal places** with **Indian number grouping** (`1,00,000`, `1,23,45,678.9`):
+All Finance amount inputs format live with cursor-preserving **Indian number commas** (`1,00,00,000`), and outputs round to **max 2 decimal places** with Indian grouping:
 - **SIP:** Monthly SIP, Initial Lump Sum, Expected Return, Duration, Annual Step-Up with **Percentage (%) / Amount** selector, and **Absolute Return %**.
-- **SWP:** Total Investment (with live amount in **Indian words** as you type), Monthly Withdrawal, Expected Return, Time Period, and corpus depletion detection.
+- **SWP:** Defaults to `1,00,00,000` (1 Cr), `50,000`/mo, `12%` Effective CAGR, `50` years; displays live **Indian words** for Total Investment, Monthly Withdrawal, and **Final Balance Amount**, supports optional annual withdrawal increase/decrease (`%` or fixed amount), detects early corpus depletion, and includes an **SWP Report** tab with **Yearly / Monthly** schedule tables.
+- **FIRE / Corpus:** Computes inflation-adjusted goal corpus, future monthly expense at goal, required monthly SIP, and `25×` today's expense benchmark.
 - **Loan / EMI**, **Mortgage**, **Investment (Lump Sum / SIP)**, **GST / Tax**, and **Split & Tip**.
 
 ### Settings & PWA Cache Control
-- Open the **Settings** gear icon in the top bar to switch between **Auto**, **Light**, and **AMOLED Dark** themes, or tap **Clear UI Cache & Refresh** to clear Service Worker and HTTP caches and load the latest deployment without losing saved formulas or history.
+- Open the **Settings** gear icon in the top bar to switch between **Auto**, **Light**, and **AMOLED Dark** themes, toggle **Android Haptic Feedback** (`On` / `Off`), or tap **Clear UI Cache & Refresh** to clear Service Worker and HTTP caches and load the latest deployment without losing saved formulas or history.
 
 ## Project Structure
 
@@ -56,7 +63,7 @@ All Finance results format up to **2 decimal places** with **Indian number group
 │       ├── custom-formulas-view.js
 │       └── finance-view.js
 └── tests/
-    └── run-tests.mjs           # Unit test suite (107 assertions)
+    └── run-tests.mjs           # Unit test suite (155 assertions)
 ```
 
 ## Running Locally

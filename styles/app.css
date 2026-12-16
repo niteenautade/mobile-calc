@@ -348,7 +348,7 @@ button {
   align-items: center;
   justify-content: center;
   font-size: 23px;
-  font-weight: 400;
+  font-weight: 700;
   background: var(--bg-key-num);
   color: var(--text-primary);
   user-select: none;
@@ -384,7 +384,7 @@ button {
   background: var(--bg-key-fn);
   color: var(--accent);
   font-size: 19px;
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .key-btn.fn:hover {
@@ -395,14 +395,14 @@ button {
   background: var(--bg-key-fn);
   color: var(--accent);
   font-size: 25px;
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .key-btn.sci {
   background: var(--bg-key-sci);
   color: var(--text-secondary);
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .key-btn.sci:hover {
@@ -419,7 +419,7 @@ button {
   background: var(--accent);
   color: var(--text-on-accent);
   font-size: 28px;
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .key-btn.equals:hover {
