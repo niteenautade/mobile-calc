@@ -3,6 +3,7 @@
  * Floating/Compact Toggle, History Drawer, Toast, and Service Worker registration.
  */
 
+import { CURRENCIES, loadDefaultCurrency, saveDefaultCurrency } from './converters/currency.js';
 import { createCalculatorView } from './ui/calculator-view.js';
 import { createConverterView } from './ui/converter-view.js';
 import { escapeHtml } from './ui/dom-helpers.js';
@@ -60,6 +61,7 @@ function initApp() {
   const settingsBtn = document.getElementById('settingsBtn');
   const settingsDrawer = document.getElementById('settingsDrawer');
   const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+  const defaultCurrencySelect = document.getElementById('defaultCurrencySelect');
   const clearCacheRefreshBtn = document.getElementById('clearCacheRefreshBtn');
   const toastEl = document.getElementById('toast');
 
@@ -347,6 +349,20 @@ function initApp() {
     renderHistoryDrawer();
     calcView.render();
     showToast('History cleared');
+  });
+
+  const currentDefaultCurrency = loadDefaultCurrency();
+  defaultCurrencySelect.innerHTML = CURRENCIES.map(
+    (c) => `<option value="${c.code}" ${c.code === currentDefaultCurrency ? 'selected' : ''}>${c.code} (${c.symbol}) — ${escapeHtml(c.name)}</option>`
+  ).join('');
+
+  defaultCurrencySelect.addEventListener('change', () => {
+    const code = defaultCurrencySelect.value;
+    saveDefaultCurrency(code);
+    converterView.render();
+    financeView.render();
+    const meta = CURRENCIES.find((c) => c.code === code);
+    showToast(`Currency: ${code} (${meta?.symbol || ''})`);
   });
 
   settingsBtn.addEventListener('click', openSettings);

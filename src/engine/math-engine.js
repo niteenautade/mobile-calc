@@ -511,6 +511,14 @@ export function formatMaxDecimals(num, maxDecimals = 2, grouping = 'indian') {
   return addCommas(rounded.toString(), grouping);
 }
 
+export function formatCurrency(num, symbol = '₹', maxDecimals = 2, grouping = 'indian') {
+  const str = formatMaxDecimals(num, maxDecimals, grouping);
+  if (str === 'Error') return str;
+  const sym = String(symbol ?? '');
+  const prefix = /^[A-Z]{2,}$/.test(sym) ? `${sym} ` : sym;
+  return str.startsWith('-') ? `-${prefix}${str.slice(1)}` : `${prefix}${str}`;
+}
+
 const ONES = [
   '',
   'One',

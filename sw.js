@@ -1,4 +1,4 @@
-const CACHE_NAME = 'miui-calc-v35';
+const CACHE_NAME = 'miui-calc-v36';
 const APP_SHELL = [
   './',
   './index.html',

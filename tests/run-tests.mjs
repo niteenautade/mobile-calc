@@ -1,6 +1,7 @@
 import {
   evaluateExpression,
   evaluateLivePreview,
+  formatCurrency,
   formatIndianInput,
   formatMaxDecimals,
   formatNumber,
@@ -9,7 +10,13 @@ import {
 } from '../src/engine/math-engine.js';
 import { evaluateMultiFormula, evaluateUnitPair, validateFormulaDefinition } from '../src/engine/formula-engine.js';
 import { convertNumeralBase, convertUnitValue } from '../src/converters/unit-definitions.js';
-import { DEFAULT_USD_RATES, convertCurrency } from '../src/converters/currency.js';
+import {
+  DEFAULT_USD_RATES,
+  convertCurrency,
+  getCurrencySymbol,
+  loadDefaultCurrency,
+  saveDefaultCurrency,
+} from '../src/converters/currency.js';
 import {
   calculateAge,
   calculateBMI,
@@ -425,6 +432,21 @@ const depletedChart = renderSWPChartHTML(swpDepleted);
 assertEqual(depletedChart.html.includes('Exhausted · 0y 4m'), true, 'SWP chart renders exhaustion badge');
 const sustainedChart = renderSWPChartHTML(swpCagrDefault);
 assertEqual(sustainedChart.html.includes('Sustains all 50 years'), true, 'SWP chart renders sustained banner');
+
+assertEqual(formatCurrency(100000, '₹'), '₹1,00,000', 'formatCurrency INR');
+assertEqual(formatCurrency(-5000, '$'), '-$5,000', 'formatCurrency negative USD');
+assertEqual(formatCurrency(1250, 'CHF'), 'CHF 1,250', 'formatCurrency spaced alpha code');
+
+const currMap = new Map();
+const currStorage = {
+  getItem: (k) => (currMap.has(k) ? currMap.get(k) : null),
+  setItem: (k, v) => currMap.set(k, v),
+};
+assertEqual(loadDefaultCurrency(currStorage), 'INR', 'default currency defaults to INR');
+assertEqual(getCurrencySymbol(loadDefaultCurrency(currStorage)), '₹', 'default currency symbol is ₹');
+saveDefaultCurrency('USD', currStorage);
+assertEqual(loadDefaultCurrency(currStorage), 'USD', 'saves selected default currency');
+assertEqual(getCurrencySymbol(loadDefaultCurrency(currStorage)), '$', 'reads updated currency symbol');
 
 print(`Tests completed: ${passed} passed, ${failed} failed`);
 if (failed > 0) {

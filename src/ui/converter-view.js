@@ -7,7 +7,14 @@
  *  - Life Utilities: BMI, Age, Date Difference, Discount, Percentage
  */
 
-import { CURRENCIES, convertCurrency, loadCurrencyState, refreshLiveRates, saveCurrencyState } from '../converters/currency.js';
+import {
+  CURRENCIES,
+  convertCurrency,
+  getCurrencySymbol,
+  loadCurrencyState,
+  refreshLiveRates,
+  saveCurrencyState,
+} from '../converters/currency.js';
 import {
   calculateAge,
   calculateBMI,
@@ -20,7 +27,7 @@ import {
   solveTargetAverage,
 } from '../converters/life-calculators.js';
 import { NUMERAL_BASES, UNIT_CATEGORIES, convertNumeralBase, convertUnitValue, formatConvertedValue } from '../converters/unit-definitions.js';
-import { formatIndianInput, formatMaxDecimals, formatNumber } from '../engine/math-engine.js';
+import { formatCurrency, formatIndianInput, formatMaxDecimals, formatNumber } from '../engine/math-engine.js';
 import { createCustomFormulasView } from './custom-formulas-view.js';
 import {
   applyIndianAmountFormatting,
@@ -84,6 +91,7 @@ function todayISO() {
 }
 
 export function createConverterView(container, { showToast }) {
+  const money = (n) => formatCurrency(n, getCurrencySymbol());
   const state = {
     activeTool: null, // null -> grid
     // Unit converter state
@@ -504,11 +512,11 @@ export function createConverterView(container, { showToast }) {
         resHTML = `
           <div class="result-hero">
             <div class="result-hero-label">Final Price</div>
-            <div class="result-hero-value">${formatNumber(r.finalPrice)}</div>
+            <div class="result-hero-value">${money(r.finalPrice)}</div>
           </div>
           <div class="stat-grid">
-            <div class="stat-box"><span class="stat-label">You Save</span><span class="stat-value" style="color:var(--success);">${formatNumber(r.saved)}</span></div>
-            <div class="stat-box"><span class="stat-label">Tax Added</span><span class="stat-value">${formatNumber(r.taxAmount)}</span></div>
+            <div class="stat-box"><span class="stat-label">You Save</span><span class="stat-value" style="color:var(--success);">${money(r.saved)}</span></div>
+            <div class="stat-box"><span class="stat-label">Tax Added</span><span class="stat-value">${money(r.taxAmount)}</span></div>
           </div>
         `;
       } catch (err) {
@@ -589,7 +597,7 @@ export function createConverterView(container, { showToast }) {
           const price = Number(lot.price);
           const costText =
             Number.isFinite(qty) && qty > 0 && Number.isFinite(price) && price >= 0
-              ? `Invested: ${formatMaxDecimals(qty * price, 2, 'indian')}`
+              ? `Invested: ${money(qty * price)}`
               : '';
           return `
             <div class="card" style="padding:10px;gap:8px;">
@@ -743,12 +751,12 @@ export function createConverterView(container, { showToast }) {
         marketPrice: state.stockAvgTarget.marketPrice,
       });
       if (solved.status === 'already') {
-        return `<div class="status-banner success">Already at target average (${formatMaxDecimals(solved.resultingAverage, 2, 'indian')})</div>`;
+        return `<div class="status-banner success">Already at target average (${money(solved.resultingAverage)})</div>`;
       }
       return `
         <div class="status-banner success" style="flex-direction:column;align-items:flex-start;gap:4px;">
-          <strong>Buy ${formatNumber(solved.wholeShares)} more shares at ₹${formatMaxDecimals(state.stockAvgTarget.marketPrice, 2, 'indian')} to bring average to ₹${formatMaxDecimals(solved.resultingAverage, 2, 'indian')}</strong>
-          <span>Additional cost: ₹${formatMaxDecimals(solved.additionalCost, 2, 'indian')} (exact: ${formatNumber(solved.exactShares, 4)} shares)</span>
+          <strong>Buy ${formatNumber(solved.wholeShares)} more shares at ${money(state.stockAvgTarget.marketPrice)} to bring average to ${money(solved.resultingAverage)}</strong>
+          <span>Additional cost: ${money(solved.additionalCost)} (exact: ${formatNumber(solved.exactShares, 4)} shares)</span>
         </div>
       `;
     } catch (err) {
@@ -765,9 +773,9 @@ export function createConverterView(container, { showToast }) {
           <div class="result-hero-value">${formatNumber(r.quantity)} shares</div>
         </div>
         <div class="stat-grid">
-          <div class="stat-box"><span class="stat-label">Capital Needed</span><span class="stat-value">${formatMaxDecimals(r.capitalRequired, 2, 'indian')} (${formatMaxDecimals(r.capitalUsedPct, 1)}%)</span></div>
-          <div class="stat-box"><span class="stat-label">Max Loss</span><span class="stat-value" style="color:var(--danger);">${formatMaxDecimals(r.maxLoss, 2, 'indian')}</span></div>
-          <div class="stat-box"><span class="stat-label">Expected Profit</span><span class="stat-value" style="color:var(--success);">${formatMaxDecimals(r.expectedProfit, 2, 'indian')}</span></div>
+          <div class="stat-box"><span class="stat-label">Capital Needed</span><span class="stat-value">${money(r.capitalRequired)} (${formatMaxDecimals(r.capitalUsedPct, 1)}%)</span></div>
+          <div class="stat-box"><span class="stat-label">Max Loss</span><span class="stat-value" style="color:var(--danger);">${money(r.maxLoss)}</span></div>
+          <div class="stat-box"><span class="stat-label">Expected Profit</span><span class="stat-value" style="color:var(--success);">${money(r.expectedProfit)}</span></div>
           <div class="stat-box"><span class="stat-label">Risk : Reward</span><span class="stat-value">1 : ${formatMaxDecimals(r.riskRewardRatio, 2)}</span></div>
         </div>
       `;
@@ -808,11 +816,11 @@ export function createConverterView(container, { showToast }) {
       return `
         <div class="result-hero">
           <div class="result-hero-label">Average Stock Price</div>
-          <div class="result-hero-value">${formatMaxDecimals(r.averagePrice, 2, 'indian')}</div>
+          <div class="result-hero-value">${money(r.averagePrice)}</div>
         </div>
         <div class="stat-grid">
           <div class="stat-box"><span class="stat-label">Total Shares</span><span class="stat-value">${formatNumber(r.totalShares)}</span></div>
-          <div class="stat-box"><span class="stat-label">Total Invested</span><span class="stat-value">${formatMaxDecimals(r.totalInvested, 2, 'indian')}</span></div>
+          <div class="stat-box"><span class="stat-label">Total Invested</span><span class="stat-value">${money(r.totalInvested)}</span></div>
         </div>
       `;
     } catch (err) {
@@ -1091,7 +1099,7 @@ export function createConverterView(container, { showToast }) {
           const price = Number(state.stockAvg[idx].price);
           lotCostEl.textContent =
             Number.isFinite(qty) && qty > 0 && Number.isFinite(price) && price >= 0
-              ? `Invested: ${formatMaxDecimals(qty * price, 2, 'indian')}`
+              ? `Invested: ${money(qty * price)}`
               : '';
         }
         const box = container.querySelector('#lifeResultBox');
@@ -1156,10 +1164,10 @@ export function createConverterView(container, { showToast }) {
       } else if (toolId === 'discount') {
         const r = calculateDiscount(state.discount);
         box.innerHTML = `
-          <div class="result-hero"><div class="result-hero-label">Final Price</div><div class="result-hero-value">${formatNumber(r.finalPrice)}</div></div>
+          <div class="result-hero"><div class="result-hero-label">Final Price</div><div class="result-hero-value">${money(r.finalPrice)}</div></div>
           <div class="stat-grid">
-            <div class="stat-box"><span class="stat-label">You Save</span><span class="stat-value" style="color:var(--success);">${formatNumber(r.saved)}</span></div>
-            <div class="stat-box"><span class="stat-label">Tax Added</span><span class="stat-value">${formatNumber(r.taxAmount)}</span></div>
+            <div class="stat-box"><span class="stat-label">You Save</span><span class="stat-value" style="color:var(--success);">${money(r.saved)}</span></div>
+            <div class="stat-box"><span class="stat-label">Tax Added</span><span class="stat-value">${money(r.taxAmount)}</span></div>
           </div>
         `;
       } else if (toolId === 'percentage') {

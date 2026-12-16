@@ -2,7 +2,7 @@
  * Pure SVG chart builder for SWP Yearly Graph (zero external dependencies).
  */
 
-import { formatMaxDecimals as fmt } from '../engine/math-engine.js';
+import { formatCurrency } from '../engine/math-engine.js';
 import { escapeHtml } from './dom-helpers.js';
 
 const SVG_W = 360;
@@ -142,7 +142,13 @@ function buildSmoothPath(coords) {
   return d;
 }
 
-export function renderSWPChartHTML(swpResult) {
+export function renderSWPChartHTML(swpResult, currencySymbol = '₹') {
+  const fmtMoney = (n) => formatCurrency(n, currencySymbol);
+  const compactMoney = (n) => {
+    const label = formatCompactIndian(n);
+    const prefix = /^[A-Z]{2,}$/.test(currencySymbol) ? `${currencySymbol} ` : currencySymbol;
+    return `${prefix}${label}`;
+  };
   const model = buildSWPChartModel(swpResult);
   const { points, maxX, maxY, exhaustionPoint } = model;
 
@@ -166,7 +172,7 @@ export function renderSWPChartHTML(swpResult) {
         <line x1="${PAD.left}" y1="${y.toFixed(1)}" x2="${SVG_W - PAD.right}" y2="${y.toFixed(1)}"
           stroke="var(--border-subtle)" stroke-dasharray="${frac === 0 ? 'none' : '3 3'}" stroke-width="1" />
         <text x="${PAD.left - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="var(--text-muted)" font-size="9.5" font-weight="500">
-          ${escapeHtml(formatCompactIndian(val))}
+          ${escapeHtml(compactMoney(val))}
         </text>
       `;
     })
@@ -223,8 +229,8 @@ export function renderSWPChartHTML(swpResult) {
   const defWithY = toY(defaultInspect.cumWithdrawn);
 
   const statusBanner = exhaustionPoint
-    ? `<div class="status-banner error"><span>Fund exhausted after ${Math.floor(swpResult.depletedAfterMonths / 12)}y ${swpResult.depletedAfterMonths % 12}m</span><span>Withdrawn: ${fmt(swpResult.totalWithdrawn)}</span></div>`
-    : `<div class="status-banner success"><span>Sustains all ${Math.round(swpResult.months / 12)} years</span><span>Final: ${fmt(swpResult.finalValue)}</span></div>`;
+    ? `<div class="status-banner error"><span>Fund exhausted after ${Math.floor(swpResult.depletedAfterMonths / 12)}y ${swpResult.depletedAfterMonths % 12}m</span><span>Withdrawn: ${fmtMoney(swpResult.totalWithdrawn)}</span></div>`
+    : `<div class="status-banner success"><span>Sustains all ${Math.round(swpResult.months / 12)} years</span><span>Final: ${fmtMoney(swpResult.finalValue)}</span></div>`;
 
   return {
     model,
@@ -240,8 +246,8 @@ export function renderSWPChartHTML(swpResult) {
 
         <div id="swpInspectReadout" class="swp-inspect-bar">
           <span class="swp-inspect-yr">${escapeHtml(defaultInspect.label)}</span>
-          <span>Bal: <strong>${fmt(defaultInspect.balance)}</strong></span>
-          <span>Withdrawn: <strong style="color:var(--success);">${fmt(defaultInspect.cumWithdrawn)}</strong></span>
+          <span>Bal: <strong>${fmtMoney(defaultInspect.balance)}</strong></span>
+          <span>Withdrawn: <strong style="color:var(--success);">${fmtMoney(defaultInspect.cumWithdrawn)}</strong></span>
         </div>
 
         <svg id="swpChartSvg" class="swp-svg" viewBox="0 0 ${SVG_W} ${SVG_H}" role="img" aria-label="SWP yearly balance and withdrawal chart">

@@ -5,6 +5,8 @@
 import { cleanFloat } from '../engine/math-engine.js';
 
 const STORAGE_KEY = 'miui_calc_currency_v1';
+const DEFAULT_CURRENCY_KEY = 'miui_calc_default_currency_v1';
+export const FALLBACK_DEFAULT_CURRENCY = 'INR';
 
 export const CURRENCIES = [
   { code: 'USD', name: 'US Dollar', symbol: '$' },
@@ -118,10 +120,41 @@ export async function refreshLiveRates(currentState) {
   }
 }
 
-function getSafeStorage() {
+function getSafeStorage(override) {
+  if (override) return override;
   try {
     return typeof localStorage !== 'undefined' ? localStorage : null;
   } catch {
     return null;
   }
+}
+
+export function loadDefaultCurrency(storage) {
+  const store = getSafeStorage(storage);
+  if (!store) return FALLBACK_DEFAULT_CURRENCY;
+  try {
+    const code = store.getItem(DEFAULT_CURRENCY_KEY);
+    return CURRENCIES.some((c) => c.code === code) ? code : FALLBACK_DEFAULT_CURRENCY;
+  } catch {
+    return FALLBACK_DEFAULT_CURRENCY;
+  }
+}
+
+export function saveDefaultCurrency(code, storage) {
+  if (!CURRENCIES.some((c) => c.code === code)) return;
+  const store = getSafeStorage(storage);
+  if (!store) return;
+  try {
+    store.setItem(DEFAULT_CURRENCY_KEY, code);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getCurrencyMeta(code) {
+  return CURRENCIES.find((c) => c.code === code) || CURRENCIES.find((c) => c.code === FALLBACK_DEFAULT_CURRENCY);
+}
+
+export function getCurrencySymbol(code = loadDefaultCurrency()) {
+  return getCurrencyMeta(code)?.symbol || '₹';
 }
